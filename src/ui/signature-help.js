@@ -1,44 +1,22 @@
 // Підказка аргументів: яку функцію викликають, що вона робить і який аргумент зараз пишуть.
 // У редакторі це один сталий рядок унизу: код не закриває і кнопок не зсуває. Показує виклик, у
-// дужках якого стоїть курсор, або функцію під вказівником. У готовому коді (приклади, розв'язки)
-// підказка спливає над функцією, на яку навели.
-// Імен і коду не дописує: набирати треба самому.
+// дужках якого стоїть курсор, функцію під вказівником або що не так з невідомим іменем у рядку.
+// У готовому коді (приклади, розв'язки) підказка спливає над функцією, на яку навели.
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { pythonLanguage } from '@codemirror/lang-python';
 import { h } from './dom.js';
-import { createSignatures, paramName } from '../signatures/infer.js';
+import { unknownNames } from './name-marks.js';
+import { paramName } from '../signatures/infer.js';
+import { lazyNames, loadTable, parsed } from '../signatures/load.js';
 import { noteFor, paramNote } from '../signatures/notes.js';
 
 const LONG = 6; // довшу сигнатуру показуємо скорочено
 const HOVER_MS = 250;
 
-/* ---------- Таблиця сигнатур: окремий файл, вантажиться з першим редактором ---------- */
-
-let table = null;
-let loading = null;
-
-function loadTable() {
-  loading ??= import('../signatures/table.json').then(
-    (m) => {
-      table = m.default;
-    },
-    () => {
-      loading = null; // без мережі підказок немає, наступний редактор спробує ще раз
-    },
-  );
-  return loading;
-}
-
-/** Сигнатури з урахуванням prelude; null, поки таблиця не завантажилась. */
-function lazySignatures(prelude) {
-  let ready = null;
-  return () => (ready ??= table && createSignatures(table, prelude));
-}
-
 /** Для розбору по кроках: що робить функція, ім'я якої стоїть у коді на цьому місці. */
 export async function callNotes(code, prelude = '') {
   await loadTable();
-  const signatures = lazySignatures(prelude)();
+  const signatures = lazyNames(prelude)();
   const tree = pythonLanguage.parser.parse(code);
   return (at) => {
     const found = signatures?.hover(code, tree, at)?.variants[0];
@@ -138,18 +116,14 @@ function fillDock(dock, variant, keyword) {
 }
 
 export function signatureHelp(prelude = '') {
-  const signatures = lazySignatures(prelude);
-  const parse = (view) => {
-    const text = view.state.doc.toString();
-    return [text, pythonLanguage.parser.parse(text)];
-  };
+  const signatures = lazyNames(prelude);
 
   return [
     ViewPlugin.fromClass(
       class {
         constructor(view) {
           this.view = view;
-          this.pointed = null; // функція під вказівником, поки курсор не в дужках виклику
+          this.pointed = null; // функція чи невідоме ім'я під вказівником, поки курсор не в дужках виклику
           this.shown = '';
           this.dock = h('div', { class: 'sig-dock', hidden: true });
           view.dom.append(this.dock);
@@ -158,19 +132,27 @@ export function signatureHelp(prelude = '') {
 
         update(u) {
           if (u.docChanged) this.pointed = null;
-          if (u.docChanged || u.selectionSet || u.focusChanged || u.geometryChanged) this.sync(u.geometryChanged);
+          this.sync(u.geometryChanged);
         }
 
         sync(resized = false) {
           const { state, hasFocus } = this.view;
           const range = state.selection.main;
-          const found = (hasFocus && range.empty && signatures()?.at(...parse(this.view), range.head)) || this.pointed;
-          const variant = found?.variants.find((v) => v.params[v.active]) ?? found?.variants[0];
-          const key = variant ? JSON.stringify([variant, found.keyword]) : '';
+          const found = (hasFocus && range.empty && signatures()?.at(...parsed(state), range.head)) || this.pointed || this.wrongName();
+          const variant = found?.variants?.find((v) => v.params[v.active]) ?? found?.variants?.[0];
+          const key = variant ? JSON.stringify([variant, found.keyword]) : (found?.note ?? '');
           if (key === this.shown && !resized) return;
           this.shown = key;
-          this.dock.hidden = !variant;
+          this.dock.hidden = !found;
           if (variant) fillDock(this.dock, variant, found.keyword);
+          else if (found) this.dock.replaceChildren(h('span', { class: 'sig-line' }, h('span', { class: 'sig-wrong' }, found.name)), h('span', { class: 'sig-note' }, found.note));
+        }
+
+        /** Невідоме ім'я в рядку, де стоїть курсор. */
+        wrongName() {
+          const { state, hasFocus } = this.view;
+          const line = state.doc.lineAt(state.selection.main.head);
+          return hasFocus ? unknownNames(state, true).find((u) => u.from >= line.from && u.to <= line.to) : null;
         }
 
         point(event) {
@@ -179,7 +161,8 @@ export function signatureHelp(prelude = '') {
             () => {
               if (!this.view) return;
               const pos = event ? this.view.posAtCoords({ x: event.clientX, y: event.clientY }) : null;
-              this.pointed = pos === null ? null : (signatures()?.hover(...parse(this.view), pos) ?? null);
+              const wrong = pos !== null && unknownNames(this.view.state, this.view.hasFocus).find((u) => u.from <= pos && pos <= u.to);
+              this.pointed = pos === null ? null : (wrong || signatures()?.hover(...parsed(this.view.state), pos) || null);
               this.sync();
             },
             event ? HOVER_MS : 0,
@@ -231,7 +214,7 @@ function showPopup(anchor, box) {
 
 /** Підказка на іменах функцій у підсвіченому блоці; кожен span знає своє місце в коді (data-at). */
 export function blockSignatures(pre, { code, tree, prelude }) {
-  const signatures = lazySignatures(prelude);
+  const signatures = lazyNames(prelude);
   let timer = 0;
   const leave = () => {
     clearTimeout(timer);

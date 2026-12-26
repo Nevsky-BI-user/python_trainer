@@ -13,10 +13,15 @@ import {
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { python, pythonLanguage } from '@codemirror/lang-python';
 import { syntaxHighlighting, indentOnInput, bracketMatching, indentUnit } from '@codemirror/language';
-import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
-import { highlightCode, classHighlighter } from '@lezer/highlight';
+import { closeBrackets, closeBracketsKeymap, closeCompletion } from '@codemirror/autocomplete';
+import { classHighlighter, highlightCode, tagHighlighter, tags } from '@lezer/highlight';
+import { nameMarks } from './name-marks.js';
 import { blockSignatures, signatureHelp } from './signature-help.js';
 import { starterHints, textWithHints } from './starter-hints.js';
+import { suggestions } from './suggest.js';
+
+// Виклик функції свого кольору, як у списку варіантів: print(…) не змінна.
+const callHighlighter = tagHighlighter([{ tag: tags.function(tags.variableName), class: 'tok-call' }]);
 
 const setErrorLine = StateEffect.define();
 const errorLineMark = Decoration.line({ class: 'cm-error-line' });
@@ -74,13 +79,13 @@ const theme = EditorView.theme({
 /**
  * Створює редактор. onRun/onCheck викликаються з Ctrl+Enter і Ctrl+Shift+Enter.
  * starter: стартовий код вправи, його рядки-коментарі працюють як підказки (starter-hints.js).
- * prelude: код, що виконується перед кодом учня, з нього підказки аргументів беруть типи змінних.
+ * prelude: код, що виконується перед кодом учня, з нього підказки беруть імена й типи змінних.
  * Повертає { view, getValue, setValue, markError, markStep, focus }.
  */
 export function createEditor(parent, { doc = '', starter = '', prelude = '', onChange, onRun, onCheck, label = 'Редактор коду' } = {}) {
   const runKeys = keymap.of([
-    { key: 'Mod-Enter', run: () => (onRun?.(), true) },
-    { key: 'Mod-Shift-Enter', run: () => (onCheck?.(), true) },
+    { key: 'Mod-Enter', run: (v) => (closeCompletion(v), onRun?.(), true) },
+    { key: 'Mod-Shift-Enter', run: (v) => (closeCompletion(v), onCheck?.(), true) },
   ]);
 
   const view = new EditorView({
@@ -103,10 +108,13 @@ export function createEditor(parent, { doc = '', starter = '', prelude = '', onC
         EditorView.lineWrapping,
         python(),
         syntaxHighlighting(classHighlighter),
+        syntaxHighlighting(callHighlighter),
         errorLineField,
         stepLineField,
         starterHints(starter),
+        nameMarks(prelude),
         signatureHelp(prelude),
+        suggestions(prelude),
         theme,
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
         EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' }),
@@ -166,7 +174,7 @@ export function highlightedBlock(code, { prelude = '' } = {}) {
   highlightCode(
     code,
     tree,
-    classHighlighter,
+    [classHighlighter, callHighlighter],
     (text, classes) => {
       if (classes) {
         const span = document.createElement('span');
