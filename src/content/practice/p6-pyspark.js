@@ -417,7 +417,7 @@ for hour, (invoices, revenue) in want.items():
 from pyspark.sql.window import Window
 # top = ...
 `,
-          hint: 'Спершу згорни до пари країна і товар, тоді F.row_number() у межах країни з порядком F.desc("revenue"), "StockCode", і лиши перші.',
+          hint: 'Спершу згорни до пари країна і товар, тоді F.row_number() для кожної країни з порядком F.desc("revenue"), "StockCode", і лиши перші.',
           solution: `from pyspark.sql import functions as F
 from pyspark.sql.window import Window
 

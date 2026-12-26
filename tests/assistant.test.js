@@ -117,7 +117,7 @@ describe('контекст асистента', () => {
     const page = lessonContext(entry);
     expect(page).toContain(entry.lesson.theory.replace(/<figure[^>]*><\/figure>\n?/g, ''));
     expect(page).not.toContain('<figure');
-    for (const part of [entry.lesson.what, entry.lesson.where]) expect(page).toContain(part);
+    expect(page).toContain(entry.lesson.intro);
     expect(page).not.toContain(entry.lesson.exercises[1].task);
     const about = exerciseAbout(entry, 1);
     expect(about).toContain(entry.lesson.exercises[1].solution);

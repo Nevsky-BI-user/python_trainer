@@ -5,17 +5,17 @@ export default {
     {
       id: 'l10-1',
       title: 'Перша таблиця Spark',
-      what: `Spark рахує таблиці, завеликі для одного комп'ютера: ділить рядки між кількома машинами, і кожна рахує свою частину. PySpark це Python, яким ним керують. Мова та сама, нові лише команди таблиці.`,
-      where: `ноутбук у Microsoft Fabric, чеки мережі магазинів за п'ять років, журнал відвідувань сайту, нічна підготовка даних для звітів Power BI.`,
-      theory: `<p>Усе, що ти вже знаєш, лишається: змінні, списки, функції, методи через крапку. З pandas переходить навіть спосіб мислення: таблиця, колонки, фільтр, групи. Міняються назви команд.</p>
+      intro: `Коли в таблиці мільярд рядків, один комп'ютер не впорається. Spark ділить її між кількома машинами, і кожна рахує свою частину. PySpark це той самий Python, лише з командами для Spark. У Microsoft Fabric ним пишуть у ноутбуках.`,
+      theory: `<p>Усе, що ти вже знаєш, лишається: змінні, списки, функції, команди через крапку. Таблиця, колонки, фільтр і групи теж є, як у pandas. Міняються лише назви команд.</p>
 <figure data-visual="words"></figure>
-<p>Робота починається зі змінної <code>spark</code>. Це зв'язок із рушієм. У ноутбуці Fabric вона готова з першого рядка, тут так само: імпортувати нічого не треба. Таблицю зі списку робить <code>spark.createDataFrame(rows, ["city", "amount"])</code>.</p>
+<p>Усе починається зі змінної <code>spark</code>. У ноутбуці Fabric вона вже готова, і тут так само. Таблицю зі списку робить <code>spark.createDataFrame(rows, ["city", "amount"])</code>: спершу рядки, потім назви колонок.</p>
 <figure data-visual="create"></figure>
-<p>Подивитись на таблицю: <code>df.show()</code>. Він друкує перші 20 рядків, <code>df.show(3)</code> перші три. Текст, довший за 20 символів, обрізається трьома крапками; <code>df.show(truncate=False)</code> друкує повністю. А <code>print(df)</code> показує лише назви й типи колонок.</p>
-<p><code>df.printSchema()</code> друкує <strong>схему</strong>: назву й тип кожної колонки. <code>string</code> це текст, <code>long</code> ціле число, <code>double</code> дробове, <code>boolean</code> правда чи хиба. Позначка <code>nullable = true</code> означає, що в колонці можуть бути порожні значення.</p>
-<p><code>df.count()</code> рахує рядки, <code>df.columns</code> дає список назв. З таблиці pandas таблицю Spark робить та сама команда: <code>spark.createDataFrame(pdf)</code>.</p>
-<p>Головна відмінність від pandas: <strong>індексу немає</strong>. Рядки лежать на різних машинах, тому в них немає ні номера, ні сталого порядку, і <code>df.iloc[0]</code> у Spark не існує.</p>
-<p>Коли що брати: якщо дані вміщуються в пам'ять, pandas простіший і часто швидший. Spark потрібен, коли рядків мільйони або коли таблиці живуть у Lakehouse. У тренажері ці команди виконує маленький рушій, що повторює відповіді Spark: кластера в браузері немає. Код уроків так само працює в ноутбуці Fabric.</p>`,
+<p>Показує таблицю <code>df.show()</code>, перші 20 рядків. <code>df.show(3)</code> покаже три. Довгий текст він обрізає до 20 символів і ставить крапки, а <code>df.show(truncate=False)</code> показує повністю. Звичайний <code>print(df)</code> рядків не покаже, лише назви й типи колонок.</p>
+<p><code>df.printSchema()</code> показує <strong>схему</strong>: які є колонки і якого вони типу. <code>string</code> текст, <code>long</code> ціле число, <code>double</code> дробове, <code>boolean</code> так чи ні. <code>nullable = true</code> означає, що клітинка може бути порожня.</p>
+<p><code>df.count()</code> каже, скільки рядків, <code>df.columns</code> дає назви колонок. Маєш таблицю pandas? Таблицю Spark з неї робить та сама команда: <code>spark.createDataFrame(pdf)</code>.</p>
+<p>Головна різниця з pandas: рядки <strong>не мають номерів</strong>. Вони лежать на різних машинах, і сталого порядку в них немає. Тому <code>df.iloc[0]</code> у Spark не працює.</p>
+<p>Коли що брати. Таблиця вміщується в пам'ять комп'ютера: бери pandas, він простіший і часто швидший. Рядків мільйони або таблиці лежать у Lakehouse, сховищі Fabric: бери Spark.</p>
+<p>Справжній Spark у браузері не запустиш, тому тут працює маленька навчальна копія, яка відповідає так само. Код з уроків можна переносити в ноутбук Fabric.</p>`,
       visuals: {
         words: {
           kind: 'table',
@@ -193,17 +193,16 @@ print(df.count())`,
     {
       id: 'l10-2',
       title: 'Колонки, фільтр, сортування',
-      what: `Чотири дії, з яких складається більшість роботи з таблицею: взяти потрібні колонки, порахувати нову, відібрати рядки, впорядкувати їх.`,
-      where: `замовлення дорожчі за тисячу, товари без залишку, десять найбільших рахунків місяця, ціна з ПДВ.`,
-      theory: `<p>Функції для колонок лежать окремо, їх підключають під ім'ям <code>F</code>: <code>from pyspark.sql import functions as F</code>. Колонку за назвою дає <code>F.col("price")</code>. Це ще не числа, а <strong>вираз</strong>: вказівка, що порахувати, коли дійде до таблиці. З виразами працюють як зі звичайними значеннями: <code>F.col("price") * 2</code>, <code>F.col("price") > 100</code>.</p>
+      intro: 'Чотири дії, з яких складається більшість роботи з таблицею: взяти потрібні колонки, порахувати нову, лишити потрібні рядки, впорядкувати. У Spark вони такі самі, як у pandas, лише пишуться інакше.',
+      theory: `<p>Функції для колонок спершу підключають під коротким ім'ям <code>F</code>: <code>from pyspark.sql import functions as F</code>. Колонку називають так: <code>F.col("price")</code>. Чисел тут ще немає, це лише вказівка: «візьми ціну». З нею можна рахувати, <code>F.col("price") * 2</code>, і порівнювати, <code>F.col("price") > 100</code>.</p>
 <figure data-visual="actions"></figure>
-<p><code>df.select("city", "amount")</code> бере колонки. Туди ж можна дати вираз і назвати його через <code>alias</code>: <code>df.select("city", (F.col("price") * F.col("qty")).alias("total"))</code>.</p>
-<p><code>df.withColumn("total", F.col("price") * F.col("qty"))</code> лишає всі колонки й додає нову. Якщо така назва вже є, колонку буде замінено. Назву міняє <code>df.withColumnRenamed("qty", "pieces")</code>, зайве прибирає <code>df.drop("note")</code>. Дробові числа округлює <code>F.round(вираз, 2)</code>, однакове значення в кожен рядок ставить <code>F.lit("UAH")</code>.</p>
-<p><code>df.filter(умова)</code> лишає рядки, де умова правдива; <code>where</code> це те саме під іншою назвою. Дві умови поєднують як у pandas, через <code>&</code> і <code>|</code>, кожна у своїх дужках. Заперечення: <code>~</code>.</p>
+<p><strong>Взяти колонки</strong>: <code>df.select("city", "amount")</code>. Тут же можна порахувати нову і дати їй назву через <code>alias</code>: <code>df.select("city", (F.col("price") * F.col("qty")).alias("total"))</code>.</p>
+<p><strong>Додати колонку</strong>: <code>df.withColumn("total", F.col("price") * F.col("qty"))</code>, решта колонок лишається. Якщо така назва вже є, колонка заміниться. Перейменувати: <code>df.withColumnRenamed("qty", "pieces")</code>. Прибрати: <code>df.drop("note")</code>. Округлити: <code>F.round(вираз, 2)</code>. Поставити в кожен рядок те саме: <code>F.lit("UAH")</code>.</p>
+<p><strong>Лишити рядки</strong>: <code>df.filter(умова)</code>. Команда <code>where</code> робить те саме. Дві умови з'єднують як у pandas, <code>&</code> і, <code>|</code> або, <code>~</code> не, і кожну беруть у дужки.</p>
 <figure data-visual="where"></figure>
-<p>Для частих умов є готові методи: <code>F.col("city").isin("Kyiv", "Lviv")</code> одне зі значень, <code>F.col("price").between(50, 100)</code> у межах, <code>F.col("name").startswith("A")</code> починається з.</p>
-<p><code>df.orderBy("price")</code> сортує за зростанням, <code>df.orderBy(F.desc("price"))</code> за спаданням, <code>df.orderBy("city", F.desc("price"))</code> спершу за містом, тоді за ціною. <code>df.limit(3)</code> лишає три рядки. Без <code>orderBy</code> порядок рядків не обіцяно, тож «перші три» мають зміст лише після сортування.</p>
-<p>Кожна дія повертає <strong>нову</strong> таблицю, стара не міняється. Тому дії пишуть ланцюжком у дужках, по одній на рядок.</p>`,
+<p>Готові умови: <code>F.col("city").isin("Kyiv", "Lviv")</code> одне з цих міст, <code>F.col("price").between(50, 100)</code> від 50 до 100, <code>F.col("name").startswith("A")</code> починається з A.</p>
+<p><strong>Впорядкувати</strong>: <code>df.orderBy("price")</code> від меншого, <code>df.orderBy(F.desc("price"))</code> від більшого, <code>df.orderBy("city", F.desc("price"))</code> спершу за містом, потім за ціною. <code>df.limit(3)</code> лишає три рядки. Без сортування Spark може дати будь-які три, тому спершу <code>orderBy</code>, потім <code>limit</code>.</p>
+<p>Кожна дія дає <strong>нову</strong> таблицю, а стара не міняється. Тому дії пишуть одну під одною в дужках.</p>`,
       visuals: {
         actions: {
           kind: 'frames',
@@ -410,23 +409,22 @@ df = spark.createDataFrame(rows, ["client", "amt", "tmp"])
     {
       id: 'l10-3',
       title: 'План і дія',
-      what: `Spark не рахує одразу. Він складає план з усіх кроків і виконує його лише тоді, коли треба показати результат.`,
-      where: `як кухар, що спершу читає все замовлення, а вже тоді йде до холодильника: один похід замість п'яти. На мільярді рядків це різниця між хвилиною і годиною.`,
-      theory: `<p>Команди таблиці бувають двох видів. <strong>Перетворення</strong> (<code>select</code>, <code>filter</code>, <code>withColumn</code>, <code>orderBy</code>) лише дописують крок у план і повертають нову таблицю. <strong>Дії</strong> (<code>show</code>, <code>count</code>, <code>first</code>, <code>collect</code>) запускають увесь план. Тому рядок з <code>filter</code> на мільярді рядків відпрацьовує миттєво, а чекати доводиться на <code>show</code>.</p>
+      intro: 'Spark не поспішає рахувати. Він спершу записує всі кроки, а береться до роботи, лише коли ти просиш показати результат. Так кухар спершу читає все замовлення, а потім один раз іде до холодильника.',
+      theory: `<p>Команди бувають двох видів. Одні лише додають крок у план: <code>select</code>, <code>filter</code>, <code>withColumn</code>, <code>orderBy</code>. Їх називають <strong>перетвореннями</strong>. Інші запускають роботу: <code>show</code>, <code>count</code>, <code>first</code>, <code>collect</code>. Це <strong>дії</strong>. Тому <code>filter</code> навіть на мільярді рядків спрацьовує миттєво, а чекати доводиться на <code>show</code>.</p>
 <figure data-visual="plan"></figure>
-<p>Навіщо так: бачачи план цілком, Spark його скорочує. Якщо в кінці потрібні дві колонки з п'ятдесяти, решту він навіть не читатиме з диска.</p>
-<p>Дії, що повертають дані в Python:</p>
+<p>Навіщо так? Коли Spark бачить увесь план, він викидає зайве. Потрібні дві колонки з п'ятдесяти: решту він навіть не читатиме.</p>
+<p>Як забрати дані зі Spark у звичайний Python:</p>
 <ul>
-<li><code>df.first()</code> перший рядок. Це <code>Row</code>: значення беруть за назвою, <code>row["city"]</code>.</li>
-<li><code>df.take(5)</code> список з п'яти перших рядків.</li>
-<li><code>df.collect()</code> список усіх рядків. По ньому йдуть звичайним циклом <code>for row in df.collect():</code>.</li>
-<li><code>df.toPandas()</code> таблиця pandas: для графіка чи невеликого підсумку.</li>
+<li><code>df.first()</code>: перший рядок. Значення з нього беруть за назвою: <code>row["city"]</code>. Такий рядок має тип <code>Row</code></li>
+<li><code>df.take(5)</code>: список із п'яти перших рядків</li>
+<li><code>df.collect()</code>: список усіх рядків, по ньому можна йти циклом: <code>for row in df.collect():</code></li>
+<li><code>df.toPandas()</code>: таблиця pandas, наприклад для графіка</li>
 </ul>
 <figure data-visual="back"></figure>
-<p><code>collect</code> і <code>toPandas</code> стягують усе на одну машину. На великій таблиці ноутбук упаде через брак пам'яті, тому спершу зменшують: фільтр, групування, <code>limit</code>, і лише тоді забирають.</p>
-<p>Унікальні рядки лишає <code>df.distinct()</code>: <code>df.select("city").distinct()</code> дає перелік міст.</p>
-<p>Таблиця незмінна. <code>df.filter(...)</code> без присвоєння нічого не робить: результат нікуди не збережено. Пишуть <code>df = df.filter(...)</code> або дають нове ім'я.</p>
-<p>План рахується заново на кожну дію. Якщо з однієї таблиці беруть кілька підсумків, її тримають у пам'яті: <code>df.cache()</code>.</p>`,
+<p>Обережно: <code>collect</code> і <code>toPandas</code> збирають усі рядки на одну машину. Якщо їх мільярд, пам'яті не вистачить і ноутбук упаде. Спершу зменш таблицю: відфільтруй, згрупуй або постав <code>limit</code>.</p>
+<p>Прибрати однакові рядки: <code>df.distinct()</code>. Наприклад, <code>df.select("city").distinct()</code> дає перелік міст.</p>
+<p>Сама таблиця ніколи не міняється. Якщо написати просто <code>df.filter(...)</code>, результат пропаде. Збережи його: <code>df = df.filter(...)</code>.</p>
+<p>Кожна дія рахує весь план спочатку. Якщо та сама таблиця потрібна кілька разів, попроси Spark її запам'ятати: <code>df.cache()</code>.</p>`,
       visuals: {
         plan: {
           kind: 'chain',
@@ -593,21 +591,20 @@ expect(len(top) == 2, "У top має бути рівно два рядки: сп
     {
       id: 'l10-4',
       title: 'Умови і порожні значення',
-      what: `Порожнє значення у Spark називається <code>NULL</code>: число невідоме, а не нуль. Умова <code>when</code> дає кожному рядку своє значення: дорого чи дешево, вчасно чи із запізненням.`,
-      where: `клієнт без пошти, замовлення без знижки, розмір клієнта «малий, середній, великий», статус доставки для звіту.`,
-      theory: `<p>Аналог <code>if</code> для колонки: <code>F.when(умова, значення).otherwise(інше)</code>. Кількох випадків досягають ланцюжком, спрацьовує перша правдива умова:</p>
+      intro: 'У Spark порожня клітинка називається <code>NULL</code>, і це не нуль, а «невідомо». Тут навчишся з нею працювати. А ще розкладати рядки за умовою: дорого чи дешево, вчасно чи із запізненням.',
+      theory: `<p>Замість <code>if</code> для колонки пишуть <code>F.when(умова, значення).otherwise(інше)</code>: якщо умова правдива, буде перше значення, якщо ні, друге. Умов може бути кілька, спрацює перша правдива:</p>
 <figure data-visual="when"></figure>
-<p>Без <code>otherwise</code> рядки, що не підійшли, отримають <code>NULL</code>. Рядок <code>if</code> з Python тут не допоможе: він перевіряє одне значення, а в колонці їх мільйон.</p>
-<p>У даних, створених з Python, порожнє це <code>None</code>; <code>show()</code> друкує його як <code>NULL</code>. Правило одне: <strong>будь-яка дія з NULL дає NULL</strong>. <code>NULL + 5</code> це <code>NULL</code>, і навіть <code>NULL != "paid"</code> це не «так», а <code>NULL</code>. А <code>filter</code> лишає тільки рядки, де умова правдива.</p>
+<p>Не напишеш <code>otherwise</code>, і в решті рядків буде <code>NULL</code>. Звичайний <code>if</code> тут не працює: він перевіряє одне значення, а в колонці їх мільйон.</p>
+<p>У Python порожнє пишуть як <code>None</code>, а Spark показує його як <code>NULL</code>. Запам'ятай одне: <strong>порахуєш щось із NULL, вийде NULL</strong>. Невідоме плюс 5 теж невідоме. Навіть на питання <code>NULL != "paid"</code> відповідь не «так», а <code>NULL</code>. А <code>filter</code> лишає тільки рядки з відповіддю «так», тож порожні зникають.</p>
 <figure data-visual="trap"></figure>
-<p>Тому порожні перевіряють окремо: <code>F.col("status").isNull()</code> і <code>F.col("status").isNotNull()</code>.</p>
-<p>Що робити з порожніми:</p>
+<p>Тому про порожні питають окремо: <code>F.col("status").isNull()</code> порожньо, <code>F.col("status").isNotNull()</code> не порожньо.</p>
+<p>Що з ними робити:</p>
 <ul>
-<li><code>df.fillna({"discount": 0, "channel": "unknown"})</code> заповнює, для кожної колонки своє значення.</li>
-<li><code>df.dropna(subset=["email"])</code> прибирає рядки, де ця колонка порожня.</li>
-<li><code>F.coalesce("mobile", "phone", F.lit("немає"))</code> бере перше непорожнє зліва направо.</li>
+<li><code>df.fillna({"discount": 0, "channel": "unknown"})</code>: заповнити, для кожної колонки своїм значенням</li>
+<li><code>df.dropna(subset=["email"])</code>: викинути рядки, де немає пошти</li>
+<li><code>F.coalesce("mobile", "phone", F.lit("немає"))</code>: взяти перше, що не порожнє</li>
 </ul>
-<p>Заповнювати нулем можна лише там, де порожнє справді означає нуль. Невідома ціна не дорівнює нулю, і середнє з такими нулями буде хибним.</p>`,
+<p>Нуль став лише там, де порожнє справді означає нуль. Невідома ціна це не нуль гривень, і з такими нулями середня ціна вийде неправильна.</p>`,
       visuals: {
         when: {
           kind: 'frames',
@@ -807,15 +804,14 @@ df.withColumn("level", level).show()`,
     {
       id: 'l10-5',
       title: 'Типи, дати, дублікати',
-      what: `Дані з файлів приходять текстом: і ціна, і дата. Поки тип не виправлено, рахувати не можна. Заразом прибирають повтори.`,
-      where: `вивантаження з каси чи облікової системи, дати на кшталт 31.12.2025, місто, записане трьома способами, замовлення, що прийшло двічі.`,
-      theory: `<p>Тип міняє <code>cast</code>: <code>F.col("price").cast("double")</code>. Найчастіші назви: <code>"int"</code>, <code>"double"</code>, <code>"string"</code>, <code>"date"</code>. Для грошей беруть <code>"decimal(10,2)"</code>: рівно два знаки після коми, без похибок дробового числа. Якщо текст не схожий на число, у Fabric вийде <code>NULL</code>, а не помилка: після <code>cast</code> варто порахувати, скільки стало порожніх.</p>
+      intro: 'З файлів усе приходить текстом: і ціна, і дата. Поки ціна це текст, додати її не можна. Тут навчишся міняти тип, розбирати дати, чистити назви й прибирати замовлення, що прийшли двічі.',
+      theory: `<p>Тип міняє <code>cast</code>: <code>F.col("price").cast("double")</code>. Найчастіше потрібні <code>"int"</code> ціле, <code>"double"</code> дробове, <code>"string"</code> текст, <code>"date"</code> дата. Для грошей бери <code>"decimal(10,2)"</code>: рівно два знаки після коми, без дрібних похибок. Якщо текст не схожий на число, вийде <code>NULL</code>, а не помилка. Тому після <code>cast</code> порахуй, скільки стало порожніх.</p>
 <figure data-visual="types"></figure>
-<p>Дату з тексту робить <code>F.to_date("day", "dd.MM.yyyy")</code>. Шаблон описує, як вона записана: <code>dd</code> день, <code>MM</code> місяць (великими, бо <code>mm</code> це хвилини), <code>yyyy</code> рік. Без шаблону <code>F.to_date("day")</code> чекає вигляду <code>2025-12-31</code>.</p>
-<p>З дати беруть частини: <code>F.year("day")</code>, <code>F.month("day")</code>. Місяць для групування зручно мати текстом: <code>F.date_format("day", "yyyy-MM")</code> дає <code>2025-12</code>. Різницю в днях рахує <code>F.datediff("end", "start")</code>: спершу пізніша дата.</p>
+<p>Дату з тексту робить <code>F.to_date("day", "dd.MM.yyyy")</code>. Шаблон каже, що де стоїть: <code>dd</code> день, <code>MM</code> місяць, <code>yyyy</code> рік. Місяць пишуть великими, бо малі <code>mm</code> це хвилини. Якщо дата виглядає як <code>2025-12-31</code>, шаблон не потрібен: <code>F.to_date("day")</code>.</p>
+<p>З дати беруть рік, <code>F.year("day")</code>, і місяць, <code>F.month("day")</code>. Щоб рахувати по місяцях, зручно мати їх разом: <code>F.date_format("day", "yyyy-MM")</code> дає <code>2025-12</code>. Скільки днів минуло, каже <code>F.datediff("end", "start")</code>: спершу пізніша дата, потім раніша.</p>
 <figure data-visual="dates"></figure>
-<p>Текст чистять <code>F.trim</code> (пробіли по краях), <code>F.lower</code>, <code>F.upper</code>, <code>F.initcap</code> (перша літера велика) і <code>F.regexp_replace("price", " ", "")</code>, що міняє один шматок на інший. Функції вкладають одна в одну: <code>F.initcap(F.trim("city"))</code>.</p>
-<p>Повтори прибирає <code>df.dropDuplicates(["order_id"])</code>: лишає по одному рядку на кожен номер. Без списку колонок порівнюються рядки цілком. Який саме з повторів залишиться, Spark не обіцяє. Коли це важливо, наприклад потрібен найсвіжіший, беруть віконну функцію: до неї дійдемо в уроці 10.8.</p>`,
+<p>Текст чистять так: <code>F.trim</code> прибирає пробіли по краях, <code>F.lower</code> робить літери малими, <code>F.upper</code> великими, <code>F.initcap</code> починає кожне слово з великої. <code>F.regexp_replace("price", " ", "")</code> міняє один шматок на інший, тут прибирає пробіли. Команди можна вкладати: <code>F.initcap(F.trim("city"))</code>.</p>
+<p>Повтори прибирає <code>df.dropDuplicates(["order_id"])</code>: на кожен номер замовлення лишається один рядок. Який саме, Spark не обіцяє. Якщо потрібен найсвіжіший, є точніший спосіб, він в уроці 10.8.</p>`,
       visuals: {
         types: {
           kind: 'frames',
@@ -1019,16 +1015,15 @@ df.dropDuplicates(["order_id"]).withColumn("days", F.datediff("received", "sent"
     {
       id: 'l10-6',
       title: 'Групи й підсумки',
-      what: `Згорнути мільйон рядків у десяток: виручка по містах, середній чек по каналах, кількість клієнтів по місяцях.`,
-      where: `будь-який звіт керівнику. Саме цей крок найчастіше роблять у Spark: на вході мільярд чеків, на виході таблиця для Power BI.`,
-      theory: `<p>Групи ті самі, що в pandas, лише літера велика: <code>df.groupBy("city")</code>. Підсумки перелічують в <code>agg</code>, кожному дають назву через <code>alias</code>: <code>df.groupBy("city").agg(F.sum("amount").alias("total"))</code>. Без <code>alias</code> колонка називатиметься <code>sum(amount)</code>.</p>
+      intro: 'Мільйон чеків ніхто не прочитає, а десять рядків «місто і виручка» прочитає кожен. Групування складає чеки в купки і рахує підсумок для кожної, так само як у pandas.',
+      theory: `<p>Команда схожа на pandas, лише літера велика: <code>df.groupBy("city")</code>. Що порахувати, пишуть в <code>agg</code>, а назву дають через <code>alias</code>: <code>df.groupBy("city").agg(F.sum("amount").alias("total"))</code>. Без <code>alias</code> колонка називатиметься <code>sum(amount)</code>.</p>
 <figure data-visual="agg"></figure>
-<p>Підсумки: <code>F.sum</code>, <code>F.avg</code> (середнє), <code>F.min</code>, <code>F.max</code>, <code>F.count("*")</code> (усі рядки групи), <code>F.count("email")</code> (лише непорожні), <code>F.countDistinct("client")</code> (різні значення). Порожні значення сума й середнє пропускають. Якщо потрібна тільки кількість, досить <code>df.groupBy("city").count()</code>.</p>
-<p>Порядок груп після <code>groupBy</code> випадковий, тому далі майже завжди стоїть <code>orderBy</code>. Групувати можна за кількома колонками: <code>df.groupBy("city", "month")</code>.</p>
-<p>Умова на сам підсумок пишеться після <code>agg</code>: <code>.filter(F.col("total") > 1000)</code>. Умова на рядки, до <code>groupBy</code>. Переставиш, вийде інше число.</p>
-<p>Підсумок усієї таблиці: <code>df.agg(F.sum("amount").alias("total")).first()["total"]</code>. Це вже звичайне число Python, його можна підставити далі, наприклад щоб порахувати частку.</p>
-<p>Сума з умовою: <code>F.sum(F.when(F.col("status") == "returned", F.col("amount")).otherwise(0))</code>. Так за один прохід рахують і всі продажі, і повернення.</p>
-<p>Зведену таблицю робить <code>pivot</code> між <code>groupBy</code> і підсумком: <code>df.groupBy("city").pivot("month").sum("amount")</code>. Порожні клітинки заповнює <code>fillna(0)</code>.</p>
+<p>Що можна порахувати: <code>F.sum</code> суму, <code>F.avg</code> середнє, <code>F.min</code> і <code>F.max</code> найменше і найбільше, <code>F.count("*")</code> скільки рядків, <code>F.count("email")</code> скільки рядків, де пошта не порожня, <code>F.countDistinct("client")</code> скільки різних клієнтів. Порожні клітинки сума й середнє пропускають. Якщо потрібна лише кількість, досить <code>df.groupBy("city").count()</code>.</p>
+<p>Групи виходять у випадковому порядку, тому далі ставлять <code>orderBy</code>. Групувати можна й за двома колонками: <code>df.groupBy("city", "month")</code>.</p>
+<p>Хочеш лише міста, де виручка більша за 1000? Спершу порахуй, потім фільтруй: <code>.filter(F.col("total") > 1000)</code> після <code>agg</code>. А фільтр до <code>groupBy</code> відкидає окремі чеки. Це різні питання, і числа вийдуть різні.</p>
+<p>Одне число на всю таблицю: <code>df.agg(F.sum("amount").alias("total")).first()["total"]</code>. Це вже звичайне число Python, на нього можна поділити, щоб дізнатися частку.</p>
+<p>Додати не все, а лише повернення: <code>F.sum(F.when(F.col("status") == "returned", F.col("amount")).otherwise(0))</code>. У рядках з іншим статусом додається нуль.</p>
+<p>Зведену таблицю, міста вниз і місяці праворуч, робить <code>pivot</code>: <code>df.groupBy("city").pivot("month").sum("amount")</code>. Порожні клітинки заповнює <code>fillna(0)</code>.</p>
 <figure data-visual="pivot"></figure>`,
       visuals: {
         agg: {
@@ -1269,21 +1264,20 @@ df.groupBy("city").pivot("quarter").sum("amount").fillna(0).orderBy("city").show
     {
       id: 'l10-7',
       title: "З'єднання таблиць",
-      what: `Дані лежать у різних таблицях: у замовленні лише номер клієнта, а місто клієнта в довіднику. З'єднання дописує одне до одного за спільною колонкою.`,
-      where: `назва товару до рядка чека, менеджер до клієнта, план до факту, продажі січня і лютого в одну таблицю.`,
-      theory: `<p>Команда: <code>orders.join(clients, on="client_id", how="left")</code>. <code>on</code> це спільна колонка, для кількох дають список: <code>on=["city", "month"]</code>. <code>how</code> каже, що робити з рядками без пари:</p>
+      intro: `У таблиці замовлень є лише номер клієнта, а його місто записано в іншій таблиці. З'єднання ставить їх поруч за цим номером. У pandas це був <code>merge</code>, у Spark це <code>join</code>.`,
+      theory: `<p>Команда: <code>orders.join(clients, on="client_id", how="left")</code>. <code>on</code> каже, за якою колонкою шукати пару. Якщо колонок дві, їх пишуть списком: <code>on=["city", "month"]</code>. <code>how</code> каже, що робити з рядками, яким пари не знайшлося:</p>
 <ul>
-<li><code>"inner"</code> лишити тільки пари. Так буде, якщо <code>how</code> не писати.</li>
-<li><code>"left"</code> лишити всі рядки лівої таблиці, бракує пари: <code>NULL</code>.</li>
-<li><code>"full"</code> лишити все з обох боків.</li>
-<li><code>"left_anti"</code> лишити рядки лівої, що пари <strong>не мають</strong>. Так шукають загублене.</li>
+<li><code>"inner"</code>: викинути їх, лишити тільки пари. Так буде, якщо <code>how</code> не писати</li>
+<li><code>"left"</code>: лишити всі рядки першої таблиці, а де пари немає, поставити <code>NULL</code></li>
+<li><code>"full"</code>: лишити все з обох таблиць</li>
+<li><code>"left_anti"</code>: лишити тільки ті рядки першої таблиці, що пари <strong>не мають</strong></li>
 </ul>
 <figure data-visual="kinds"></figure>
-<p>У pandas <code>left_anti</code> немає, там це <code>merge</code> з <code>indicator=True</code> і фільтр. У Spark це один із найкорисніших способів перевірити дані: замовлення з невідомим клієнтом, товари без ціни.</p>
-<p>Коли колонки називаються по-різному, пишуть умову: <code>orders.join(clients, orders["client"] == clients["id"])</code>. Тоді в результаті лишаються обидві колонки.</p>
-<p>Небезпека та сама, що й скрізь: якщо в довіднику ключ повторюється, рядки замовлень розмножаться, і сума зросте. Після з'єднання порівнюй <code>count()</code> до і після.</p>
-<p>Якщо довідник малий, а продажів мільярд, пишуть <code>orders.join(F.broadcast(clients), on="client_id")</code>. Spark роздасть копію довідника всім машинам, і великій таблиці не доведеться переїжджати між ними. Результат той самий, швидкість інша.</p>
-<p>Дописати рядки знизу: <code>january.unionByName(february)</code>. Колонки зіставляються за назвою. Звичайний <code>union</code> зіставляє їх за порядком і мовчки кладе місто в колонку суми, якщо порядок різний.</p>
+<p>Останній спосіб зручний для перевірки: одразу видно замовлення з невідомим клієнтом чи товари без ціни. У pandas такої готової команди немає.</p>
+<p>Якщо колонки називаються по-різному, пишуть умову: <code>orders.join(clients, orders["client"] == clients["id"])</code>. У результаті будуть обидві колонки.</p>
+<p>Обережно з повторами. Якщо клієнт записаний у довіднику двічі, кожне його замовлення теж стане двома, і сума зросте. Тому порівняй <code>count()</code> до з'єднання і після.</p>
+<p>Якщо одна таблиця маленька, а друга величезна, пишуть <code>orders.join(F.broadcast(clients), on="client_id")</code>. Spark дасть кожній машині копію маленької, і велику не доведеться пересилати. Відповідь та сама, але швидше.</p>
+<p>Дописати рядки знизу, наприклад лютий під січень: <code>january.unionByName(february)</code>. Колонки шукаються за назвою. Є ще <code>union</code>, він дивиться лише на порядок колонок, і якщо порядок різний, місто мовчки опиниться в колонці суми.</p>
 <figure data-visual="union"></figure>`,
       visuals: {
         kinds: {
@@ -1477,17 +1471,16 @@ joined.groupBy("city").agg(F.sum("amount").alias("total")).orderBy("city").show(
     {
       id: 'l10-8',
       title: 'Віконні функції',
-      what: `Групування згортає рядки. Вікно рахує те саме, але рядки лишає: поруч із кожним продажем стоїть його місце в місті, попередній місяць чи сума з початку року.`,
-      where: `рейтинг товарів у кожній категорії, ріст до минулого місяця, виручка з початку року, останній статус замовлення.`,
-      theory: `<p>Вікно описують окремо: на які групи поділити і в якому порядку стоять рядки всередині групи.</p>
+      intro: 'Групування лишає від міста один рядок. А якщо треба лишити всі продажі й поруч із кожним написати його місце в місті або суму минулого місяця? Для цього є вікно: воно рахує по групі, але рядки не чіпає.',
+      theory: `<p>Спершу описують вікно: як поділити рядки на групи і в якому порядку вони стоять у групі.</p>
 <p><code>from pyspark.sql.window import Window</code><br><code>w = Window.partitionBy("city").orderBy(F.desc("amount"))</code></p>
-<p>Далі функцію застосовують «над вікном»: <code>F.row_number().over(w)</code>. <code>partitionBy</code> це «в межах кожного міста», <code>orderBy</code> це порядок усередині.</p>
+<p><code>partitionBy("city")</code> означає «у кожному місті окремо», <code>orderBy</code> порядок усередині міста. Потім кажуть, що порахувати над цим вікном: <code>F.row_number().over(w)</code>.</p>
 <figure data-visual="rank"></figure>
-<p>Номери: <code>F.row_number()</code> 1, 2, 3 без повторів; <code>F.rank()</code> однаковим значенням дає однакове місце і потім пропускає (1, 1, 3); <code>F.dense_rank()</code> не пропускає (1, 1, 2).</p>
-<p>Сусіди: <code>F.lag("amount")</code> значення з попереднього рядка, <code>F.lead("amount")</code> з наступного. У першого рядка групи попереднього немає, там <code>NULL</code>.</p>
+<p><strong>Місце</strong>. <code>F.row_number()</code> нумерує поспіль: 1, 2, 3. Якщо суми однакові, <code>F.rank()</code> дає їм однакове місце, а наступне пропускає: 1, 1, 3. <code>F.dense_rank()</code> не пропускає: 1, 1, 2.</p>
+<p><strong>Сусідній рядок</strong>. <code>F.lag("amount")</code> бере значення з попереднього рядка, <code>F.lead("amount")</code> з наступного. У першого рядка попереднього немає, там буде <code>NULL</code>.</p>
 <figure data-visual="lag"></figure>
-<p>Звичайні підсумки теж працюють над вікном. Якщо у вікні є <code>orderBy</code>, <code>F.sum("amount").over(w)</code> дає <strong>наростаючу</strong> суму: від початку групи до поточного рядка. Якщо <code>orderBy</code> немає, в кожному рядку стоїть сума всієї групи: так рахують частку рядка в групі.</p>
-<p>Найчастіший прийом у Fabric: лишити найсвіжіший запис на кожен номер. Нумерують рядки від найновішого і беруть перший:</p>
+<p><strong>Сума</strong>. Якщо у вікні є <code>orderBy</code>, <code>F.sum("amount").over(w)</code> <strong>наростає</strong>: у кожному рядку сума від початку групи до нього. Якщо <code>orderBy</code> немає, у кожному рядку стоїть сума всієї групи. Поділи на неї, і матимеш частку.</p>
+<p>Найчастіше у Fabric вікно потрібне ось для чого: замовлення прийшло тричі, а лишити треба останній запис. Рядки нумерують від найновішого і лишають перший:</p>
 <p><code>w = Window.partitionBy("order_id").orderBy(F.desc("updated"))</code><br><code>df.withColumn("n", F.row_number().over(w)).filter(F.col("n") == 1).drop("n")</code></p>`,
       visuals: {
         rank: {
@@ -1719,24 +1712,23 @@ w = Window.partitionBy("city")
     {
       id: 'l10-9',
       title: 'Spark SQL',
-      what: `Ті самі таблиці можна питати мовою SQL. Рушій один, результат той самий: обирай, чим зручніше написати конкретний крок.`,
-      where: `готовий запит зі сховища, який треба перенести в ноутбук, звіт, який читатиме колега без Python, комірка <code>%%sql</code> у Fabric.`,
-      theory: `<p>SQL бачить лише таблиці з іменем. Таблиці зі змінної ім'я дає <code>df.createOrReplaceTempView("sales")</code>. Такий вигляд живе, доки працює ноутбук, і нічого не копіює: це лише назва.</p>
-<p>Запит виконує <code>spark.sql("SELECT ...")</code>, результат це звичайна таблиця Spark: до неї можна дописати <code>.filter(...)</code> чи <code>.show()</code>. Довгий запит беруть у потрійні лапки.</p>
+      intro: 'До тих самих таблиць можна звертатися мовою SQL. Відповідь буде та сама, тож обирай, як тобі зручніше. У ноутбуці Fabric для SQL є окрема комірка, вона починається з <code>%%sql</code>.',
+      theory: `<p>SQL шукає таблицю за назвою, тому спершу її дають: <code>df.createOrReplaceTempView("sales")</code>. Дані при цьому не копіюються, а назва живе, доки працює ноутбук.</p>
+<p>Запит виконує <code>spark.sql("SELECT ...")</code>. Він дає звичайну таблицю Spark, тож далі можна писати <code>.filter(...)</code> чи <code>.show()</code>. Довгий запит беруть у потрійні лапки.</p>
 <figure data-visual="query"></figure>
-<p>Частини запиту йдуть завжди в одному порядку:</p>
+<p>Запит складається з частин, і порядок у них завжди такий:</p>
 <ul>
-<li><code>SELECT</code> які колонки й підсумки, нову назву дає <code>AS</code>;</li>
-<li><code>FROM</code> з якої таблиці, <code>JOIN ... ON</code> що приєднати;</li>
-<li><code>WHERE</code> умова на рядки;</li>
-<li><code>GROUP BY</code> за чим групувати;</li>
-<li><code>HAVING</code> умова на підсумок групи;</li>
-<li><code>ORDER BY</code> порядок, <code>DESC</code> за спаданням; <code>LIMIT</code> скільки рядків.</li>
+<li><code>SELECT</code>: які колонки показати, <code>AS</code> дає нову назву</li>
+<li><code>FROM</code>: з якої таблиці, <code>JOIN ... ON</code>: яку ще приєднати і за чим</li>
+<li><code>WHERE</code>: які рядки лишити</li>
+<li><code>GROUP BY</code>: за чим групувати</li>
+<li><code>HAVING</code>: які групи лишити</li>
+<li><code>ORDER BY</code>: як впорядкувати, <code>DESC</code> від більшого, <code>LIMIT</code>: скільки рядків показати</li>
 </ul>
 <figure data-visual="same"></figure>
-<p>Умови: дорівнює це один знак <code>=</code>, текст в одинарних лапках: <code>city = 'Kyiv'</code>. Діапазон <code>BETWEEN 10 AND 20</code>, перелік <code>IN ('Kyiv', 'Lviv')</code>, порожнє <code>IS NULL</code>. Умовне значення: <code>CASE WHEN amount > 100 THEN 'big' ELSE 'small' END</code>.</p>
-<p>Значення зі змінної Python підставляють параметром: <code>spark.sql("SELECT * FROM sales WHERE city = :city", args={"city": name})</code>. Склеювати текст запиту через f-рядок небезпечно: лапка в назві зламає запит, а чужий текст може стати його частиною.</p>
-<p>Коли достатньо одного виразу SQL, його ставлять просто в ланцюжок: <code>df.filter("amount > 100")</code>, <code>df.selectExpr("city", "amount * 2 AS double")</code>.</p>`,
+<p>Умови в SQL пишуть трохи інакше. «Дорівнює» це один знак <code>=</code>, а текст беруть в одинарні лапки: <code>city = 'Kyiv'</code>. Від і до: <code>BETWEEN 10 AND 20</code>. Одне з кількох: <code>IN ('Kyiv', 'Lviv')</code>. Порожнє: <code>IS NULL</code>. Вибір з двох: <code>CASE WHEN amount > 100 THEN 'big' ELSE 'small' END</code>.</p>
+<p>Щоб підставити в запит змінну Python, став у ньому двокрапку з іменем, а значення передай окремо: <code>spark.sql("SELECT * FROM sales WHERE city = :city", args={"city": name})</code>. Не склеюй запит через f-рядок: одна лапка в назві його зламає, а чужий текст може стати частиною запиту.</p>
+<p>Маленький шматок SQL можна вставити просто в команду: <code>df.filter("amount > 100")</code> або <code>df.selectExpr("city", "amount * 2 AS double")</code>.</p>`,
       visuals: {
         query: {
           kind: 'frames',
@@ -1949,24 +1941,23 @@ report("Kam'ianets").show()`,
     {
       id: 'l10-10',
       title: 'Ноутбук і Lakehouse у Fabric',
-      what: `Lakehouse це сховище у Fabric із двома полицями: <strong>Files</strong> для файлів, як їх прислали, і <strong>Tables</strong> для готових таблиць, які бачить Power BI. Ноутбук перекладає дані з першої на другу.`,
-      where: `щоночі облікова система кладе файл із чеками, ноутбук за розкладом чистить його й дописує в таблицю, вранці звіт Power BI уже свіжий.`,
-      theory: `<p>Читання файлу: <code>spark.read.csv("Files/sales.csv", header=True, inferSchema=True)</code>. <code>header=True</code> бере назви з першого рядка, <code>inferSchema=True</code> вгадує типи. Без нього всі колонки будуть текстом. Тут, як у справжньому Lakehouse, у теці <code>Files</code> вже лежать два файли: <code>sales.csv</code> (замовлення) і <code>stock.csv</code> (склад).</p>
-<p>Для постійного завантаження типи краще задати самому, щоб один дивний рядок не змінив усю колонку: <code>schema="order_id INT, city STRING, amount DOUBLE"</code> замість <code>inferSchema</code>.</p>
-<p>Запис у таблицю Lakehouse: <code>df.write.mode("overwrite").saveAsTable("sales")</code>. У Fabric вона зберігається у форматі <strong>Delta</strong>: файли плюс журнал змін, завдяки якому можна побачити, якою таблиця була до останньої зміни: <code>SELECT * FROM sales VERSION AS OF 0</code>. Читають її <code>spark.read.table("sales")</code> або запитом SQL.</p>
+      intro: 'Lakehouse це сховище у Fabric, у ньому дві полиці. На <strong>Files</strong> лежать файли, як їх прислали. На <strong>Tables</strong> готові таблиці, які бачить Power BI. Ноутбук бере файл із першої, чистить і кладе на другу, зазвичай щоночі за розкладом.',
+      theory: `<p><strong>Прочитати файл</strong>: <code>spark.read.csv("Files/sales.csv", header=True, inferSchema=True)</code>. <code>header=True</code> каже, що в першому рядку назви колонок. <code>inferSchema=True</code> просить Spark самому визначити типи, без нього все буде текстом. У тренажері в теці <code>Files</code> уже є два файли: <code>sales.csv</code> із замовленнями і <code>stock.csv</code> зі складом.</p>
+<p>Якщо файл приходить щодня, краще назвати типи самому: <code>schema="order_id INT, city STRING, amount DOUBLE"</code> замість <code>inferSchema</code>. Інакше один дивний рядок може змінити тип усієї колонки.</p>
+<p><strong>Записати таблицю</strong>: <code>df.write.mode("overwrite").saveAsTable("sales")</code>. Прочитати її потім: <code>spark.read.table("sales")</code>. У Fabric таблиця має формат <strong>Delta</strong>: він пам'ятає зміни, тож можна подивитись, якою вона була спочатку: <code>SELECT * FROM sales VERSION AS OF 0</code>.</p>
 <figure data-visual="save"></figure>
-<p>Режим каже, що робити, коли таблиця вже є:</p>
+<p>Що робити, коли така таблиця вже є, каже <code>mode</code>:</p>
 <ul>
-<li><code>"overwrite"</code> замінити всю: повне завантаження;</li>
-<li><code>"append"</code> дописати нові рядки: щоденне завантаження;</li>
-<li>без режиму буде помилка, щоб нічого не стерти випадково.</li>
+<li><code>"overwrite"</code>: замінити її всю</li>
+<li><code>"append"</code>: дописати нові рядки до старих</li>
+<li>нічого не написати: буде помилка, щоб ти випадково нічого не стер</li>
 </ul>
-<p>Небезпека <code>append</code>: запустив двічі, і день записано двічі. Тому перед записом відкидають те, що в таблиці вже є: <code>new.join(old, on="order_id", how="left_anti")</code>.</p>
-<p>Замовлення може прийти вдруге з новим статусом. Тоді потрібно «онови, якщо є, додай, якщо немає»: це команда SQL <code>MERGE INTO</code>. <code>USING</code> каже, звідки брати зміни, <code>ON</code> за чим впізнати той самий рядок, <code>WHEN MATCHED</code> що робити зі знайденим, <code>WHEN NOT MATCHED</code> з новим. Зірочка означає «всі колонки».</p>
+<p>Обережно з <code>append</code>: запустиш двічі, і той самий день запишеться двічі. Тому перед записом викидають рядки, які в таблиці вже є: <code>new.join(old, on="order_id", how="left_anti")</code>.</p>
+<p>Буває, що замовлення приходить удруге, вже з новим статусом. Старий рядок треба оновити, а нові додати. Це робить команда SQL <code>MERGE INTO</code>. <code>USING</code>: звідки брати зміни. <code>ON</code>: як упізнати той самий рядок. <code>WHEN MATCHED</code>: що робити, коли він знайшовся. <code>WHEN NOT MATCHED</code>: що робити, коли його ще немає. Зірочка означає «всі колонки».</p>
 <figure data-visual="merge"></figure>
-<p>Дані зазвичай проходять три шари. <strong>Bronze</strong>: як прийшло. <strong>Silver</strong>: типи виправлено, повтори прибрано. <strong>Gold</strong>: підсумки для звіту. Зламалось щось у silver: перерахував із bronze, не чекаючи нового файлу.</p>
+<p>Дані часто зберігають у трьох станах. <strong>Bronze</strong>: як прийшли. <strong>Silver</strong>: почищені. <strong>Gold</strong>: підсумки для звіту. Помилився в чистці, береш bronze і чистиш ще раз, а новий файл чекати не треба.</p>
 <figure data-visual="layers"></figure>
-<p>Ще три речі з ноутбука. <code>display(df)</code> у Fabric показує таблицю з фільтрами й графіком, тут звичайною таблицею. Комірка, що починається з <code>%%sql</code>, цілком пишеться на SQL. А до невеликих файлів, приблизно до гігабайта, Microsoft радить звичайний Python-ноутбук без Spark: він стартує швидше й коштує менше.</p>`,
+<p>Ще про ноутбук Fabric. <code>display(df)</code> там показує таблицю з фільтрами й графіком, а тут просто таблицю. Комірка, що починається з <code>%%sql</code>, уся пишеться на SQL. Якщо файл невеликий, приблизно до гігабайта, Microsoft радить звичайний Python-ноутбук без Spark: він запускається швидше й коштує менше.</p>`,
       visuals: {
         save: {
           kind: 'parts',
