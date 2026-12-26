@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { modules, levels } from '../src/content/index.js';
 import { loadContent } from '../scripts/lib/load-content.mjs';
@@ -25,6 +25,11 @@ describe('контент', () => {
     const c = buildCatalog({ modules, levels });
     const all = [...c.lessons, ...c.tasks].flatMap((e) => e.itemIds);
     expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('файли задач лежать у src/content/data, зайвих там немає', () => {
+    const used = levels.flatMap((l) => l.tasks.flatMap((t) => t.files ?? []));
+    expect([...new Set(used)].sort()).toEqual(readdirSync(new URL('../src/content/data', import.meta.url)).sort());
   });
 
   it('рівні йдуть за зростанням складності', () => {

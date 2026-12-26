@@ -93,6 +93,35 @@ const goTo = (id) => {
   if (card) visit(card);
 };
 
+/** Задачі практикуму, що стали до снаги після уроку: питання з життя і скільки кроків уже зроблено. */
+export function practiceCards(entries, href) {
+  const counts = entries.map(() => h('span', { class: 'practice-count' }));
+  const el = h(
+    'div',
+    { class: 'practice-list' },
+    entries.map(({ task, number }, i) =>
+      h(
+        'a',
+        { class: 'practice-card', href: href(task.id) },
+        h('span', { class: 'practice-num' }, number),
+        h('span', { class: 'practice-text' }, h('span', { class: 'practice-title' }, task.title), h('span', { class: 'practice-question' }, task.question)),
+        counts[i],
+        icon('right'),
+      ),
+    ),
+  );
+  return {
+    el,
+    update(isDone) {
+      entries.forEach(({ itemIds }, i) => {
+        const done = itemIds.filter(isDone).length;
+        counts[i].textContent = `${done}/${itemIds.length}`;
+        counts[i].classList.toggle('is-full', done === itemIds.length);
+      });
+    },
+  };
+}
+
 /** Гортання між сусідами: prev/next = { href, number, title } або null. */
 export function pager(prev, next, { prevLabel, nextLabel, label }) {
   const link = (entry, dir) => {

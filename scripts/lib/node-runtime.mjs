@@ -30,6 +30,7 @@ export async function createNodeRuntime() {
     async run(payload) {
       const sources = [payload.code, payload.check, ...(payload.prelude || [])].filter(Boolean).join('\n');
       await pyodide.loadPackagesFromImports(sources, { messageCallback: () => {}, errorCallback: () => {} });
+      for (const name of payload.files || []) pyodide.FS.writeFile(name, await readFile(path.join(ROOT, 'src', 'content', 'data', name), 'utf8'));
       return JSON.parse(runJson(JSON.stringify(payload)));
     },
   };

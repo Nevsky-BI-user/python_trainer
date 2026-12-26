@@ -5,7 +5,9 @@ export default {
     {
       id: 'l2-1',
       title: 'Списки (lists)',
-      theory: `<p>Список зберігає значення по порядку: <code>[120, 350, 80]</code>. Елементи беруть за номером з нуля, зрізи такі самі, як у рядків: <code>nums[1:4]</code>, <code>nums[-2:]</code> (останні два), <code>nums[::2]</code> (кожен другий).</p>
+      what: `Список тримає багато значень під одним іменем і пам'ятає їхній порядок. Його можна доповнювати, скорочувати й сортувати.`,
+      where: `товари в кошику, повідомлення в чаті, черга замовлень на кухні, температура за кожну годину. Усе, що надходить одне за одним і може рости.`,
+      theory: `<p>Список пишуть у квадратних дужках: <code>[120, 350, 80]</code>. Елементи беруть за номером з нуля, зрізи такі самі, як у рядків: <code>nums[1:4]</code>, <code>nums[-2:]</code> (останні два), <code>nums[::2]</code> (кожен другий).</p>
 <figure data-visual="slices"></figure>
 <p>Методи, що змінюють сам список:</p>
 <ul>
@@ -22,10 +24,16 @@ export default {
 <li><code>len(список)</code>: кількість елементів, <code>sum(список)</code>: сума, <code>min(список)</code> і <code>max(список)</code>: найменше і найбільше</li>
 <li><code>sorted(список)</code>: повертає новий відсортований список. <code>sorted([3, 1, 2])</code> дає <code>[1, 2, 3]</code></li>
 <li><code>sorted(список, reverse=True)</code>: за спаданням. <code>sorted([3, 1, 2], reverse=True)</code> дає <code>[3, 2, 1]</code></li>
-<li><code>sorted(список, key=функція)</code>: порівнює не самі елементи, а те, що для них повертає функція. З <code>key=str.lower</code> слова сортуються без огляду на регістр</li>
 </ul>
 <figure data-visual="sorted"></figure>
-<p>Елемент за номером видаляє і оператор <code>del nums[0]</code>.</p>`,
+<p>Чи є елемент у списку, перевіряє <code>in</code>: <code>"sql" in ["sql", "dax"]</code> дає <code>True</code>. Елемент за номером видаляє і оператор <code>del nums[0]</code>.</p>
+<p>Рядок ділять на список, а список склеюють у рядок:</p>
+<ul>
+<li><code>рядок.split(роздільник)</code>: ріже рядок там, де стоїть роздільник, сам роздільник зникає</li>
+<li><code>роздільник.join(список)</code>: з'єднує елементи і ставить між ними роздільник</li>
+<li><code>текст.splitlines()</code>: ріже текст на кілька рядків у список, по елементу на рядок. Такий текст пишуть у потрійних лапках <code>"""</code></li>
+</ul>
+<figure data-visual="split"></figure>`,
       visuals: {
         slices: { kind: 'cells', slice: true, setup: 'nums = [120, 350, 80, 410, 95]', base: 'nums', show: ['nums[1:4]', 'nums[-2:]', 'nums[::2]', 'nums[::-1]'] },
         methods: { kind: 'trace', code: `items = ["чай", "кава"]
@@ -37,6 +45,7 @@ items.reverse()` },
 up = sorted(nums)
 down = sorted(nums, reverse=True)
 nums.sort()` },
+        split: { kind: 'flow', stack: true, rows: [['"чай;сік;вода"', '"чай;сік;вода".split(";")'], ['["чай", "сік"]', '" + ".join(["чай", "сік"])']] },
       },
       examples: [
         {
@@ -71,13 +80,9 @@ print(cities)`,
           code: `# Сортування
 nums = [5, 2, 8, 1, 9, 3]
 print(sorted(nums))
-print(sorted(nums, reverse=True))
-
-words = ["banana", "Apple", "cherry"]
-print(sorted(words, key=str.lower))`,
+print(sorted(nums, reverse=True))`,
           output: `[1, 2, 3, 5, 8, 9]
-[9, 8, 5, 3, 2, 1]
-['Apple', 'banana', 'cherry']`,
+[9, 8, 5, 3, 2, 1]`,
         },
         {
           code: `# Зрізи + копіювання
@@ -90,6 +95,19 @@ print(nums[::2])`,
 [10, 20, 30]
 [50, 60]
 [10, 30, 50]`,
+        },
+        {
+          code: `# split + join - дуже корисно для CSV
+row = "Київ;Одеса;Львів;Харків"
+cities = row.split(";")
+print(cities)
+print(len(cities))
+
+joined = " | ".join(cities)
+print(joined)`,
+          output: `['Київ', 'Одеса', 'Львів', 'Харків']
+4
+Київ | Одеса | Львів | Харків`,
         },
       ],
       exercises: [
@@ -159,32 +177,86 @@ print(max(scores) - min(scores))`,
 lst.remove(3)
 print(lst)`,
         },
+        {
+          task: 'Дано CSV-рядок <code>"apple,banana,cherry,date"</code>. Виведи кількість елементів.',
+          starter: `row = "apple,banana,cherry,date"
+# твій код
+`,
+          expected: '4',
+          solution: `row = "apple,banana,cherry,date"
+print(len(row.split(",")))`,
+        },
+        {
+          task: `Список фруктів <code>fruits = ["apple", "banana", "cherry"]</code>. Об'єднай їх через " + " і виведи.`,
+          starter: `fruits = ["apple", "banana", "cherry"]
+# твій код
+`,
+          expected: 'apple + banana + cherry',
+          solution: `fruits = ["apple", "banana", "cherry"]
+print(" + ".join(fruits))`,
+        },
+        {
+          task: 'Перевір, чи слово "python" є у списку <code>["sql", "python", "dax"]</code>.',
+          starter: `tools = ["sql", "python", "dax"]
+# твій код
+`,
+          expected: 'True',
+          solution: `tools = ["sql", "python", "dax"]
+print("python" in tools)`,
+        },
+        {
+          task: 'У <code>text</code> три замовлення, кожне з нового рядка. Зроби з тексту список <code>orders</code> і виведи його, а потім кількість замовлень.',
+          starter: `text = """кава
+чай
+сік"""
+# твій код
+`,
+          expected: `['кава', 'чай', 'сік']
+3`,
+          solution: `text = """кава
+чай
+сік"""
+orders = text.splitlines()
+print(orders)
+print(len(orders))`,
+        },
       ],
     },
     {
       id: 'l2-2',
       title: 'Словники (dicts)',
-      theory: `<p>Словник зберігає пари «ключ: значення»: <code>{"name": "Іван", "age": 30}</code>. Значення беруть за ключем: <code>user["name"]</code>. Так само додають і змінюють: <code>user["age"] = 31</code>. Ключа немає, буде помилка <code>KeyError</code>.</p>
+      what: `Словник зберігає пари «ключ: значення» і дістає значення за ключем, а не за номером. Так само в телефоні шукають номер за іменем.`,
+      where: `прайс «товар: ціна», профіль користувача, налаштування програми. У схожому вигляді (формат JSON) сайти й застосунки передають одне одному погоду, курс валют чи статус посилки.`,
+      theory: `<p>Пари пишуть у фігурних дужках: <code>{"name": "Іван", "age": 30}</code>. Ліворуч від двокрапки ключ, праворуч значення. Значення дістають за ключем: <code>user["name"]</code>.</p>
 <figure data-visual="keys"></figure>
-<p>Методи словника:</p>
+<p>Через ключ словник і змінюють:</p>
 <ul>
-<li><code>.get(ключ, запасне)</code>: значення за ключем, а якщо ключа немає, то запасне. <code>{"a": 1}.get("b", 0)</code> дає <code>0</code></li>
-<li><code>.keys()</code> і <code>.values()</code>: усі ключі та всі значення. <code>sum({"a": 1, "b": 2}.values())</code> дає <code>3</code></li>
-<li><code>.items()</code>: усі пари (ключ, значення), зручно для циклу</li>
-<li><code>.update({...})</code>: додає пари з іншого словника, однакові ключі перезаписує</li>
+<li><code>prices["кава"] = 50</code>: ключ уже є, тому значення замінюється</li>
+<li><code>prices["сік"] = 25</code>: такого ключа не було, тому з'являється нова пара</li>
+<li><code>.update({...})</code>: додає чи замінює кілька пар одразу</li>
 <li><code>.pop(ключ)</code>: видаляє пару і повертає її значення</li>
 </ul>
-<p><strong>Цикл по словнику</strong>: <code>for key, value in prices.items():</code> бере пари по черзі, і рядки з відступом нижче виконуються для кожної. Докладно про цикли в уроці 3.2.</p>
-<p>Підрахунок частоти тримається на <code>.get</code>: <code>counts[w] = counts.get(w, 0) + 1</code> бере старий лічильник або нуль і додає одиницю.</p>
+<figure data-visual="change"></figure>
+<p>Що є в словнику:</p>
+<ul>
+<li><code>"кава" in prices</code>: чи є такий ключ, <code>True</code> або <code>False</code></li>
+<li><code>.keys()</code> і <code>.values()</code>: усі ключі та всі значення. <code>sum({"a": 1, "b": 2}.values())</code> дає <code>3</code></li>
+<li><code>len(prices)</code>: скільки пар</li>
+</ul>
+<p><strong>Якщо ключа немає</strong>, <code>prices["какао"]</code> зупинить програму з помилкою <code>KeyError</code>. Метод <code>.get(ключ, запасне)</code> не падає: знайшов ключ, дає його значення, не знайшов, дає запасне. <code>{"a": 1}.get("b", 0)</code> дає <code>0</code>.</p>
+<p><strong>Лічильник</strong>. Хтось проголосував «ні», і до голосів «ні» треба додати один. Якщо це перший такий голос, ключа ще немає, тому рахуємо від запасного нуля: <code>votes["ні"] = votes.get("ні", 0) + 1</code>. Спершу виконується те, що праворуч від <code>=</code>: скільки було, плюс один. Потім результат записується під ключем.</p>
 <figure data-visual="count"></figure>
 <p>У словнику може лежати інший словник, тоді ключі пишуть один за одним: <code>employees["E002"]["name"]</code>.</p>
 <figure data-visual="nested"></figure>`,
       visuals: {
         keys: { kind: 'cells', setup: 'user = {"name": "Іван", "age": 30, "city": "Львів"}', base: 'user', show: ['user["name"]', 'user["age"]', 'user["city"]'] },
-        count: { kind: 'trace', code: `words = ["так", "ні", "так"]
-counts = {}
-for w in words:
-    counts[w] = counts.get(w, 0) + 1` },
+        change: { kind: 'trace', code: `prices = {"кава": 45, "чай": 30}
+prices["кава"] = 50
+prices["сік"] = 25
+old = prices.pop("чай")` },
+        count: { kind: 'trace', code: `votes = {"так": 2}
+votes["так"] = votes.get("так", 0) + 1
+votes["ні"] = votes.get("ні", 0) + 1` },
         nested: { kind: 'chain', setup: 'employees = {"E001": {"name": "Олена", "salary": 42000}, "E002": {"name": "Петро", "salary": 38000}}', start: 'employees', steps: ['["E002"]', '["name"]'], label: 'employees' },
       },
       examples: [
@@ -202,23 +274,26 @@ print(user)`,
         },
         {
           code: `prices = {"кава": 45, "чай": 30, "сік": 25}
-for key, value in prices.items():
-    print(f"{key}: {value} грн")
+prices["сік"] = 28
+prices.update({"какао": 55})
+old = prices.pop("чай")
+print("Прибрали чай за", old)
+print(prices)
 
+print("чай" in prices)
 print("Сума:", sum(prices.values()))`,
-          output: `кава: 45 грн
-чай: 30 грн
-сік: 25 грн
-Сума: 100`,
+          output: `Прибрали чай за 30
+{'кава': 45, 'сік': 28, 'какао': 55}
+False
+Сума: 128`,
         },
         {
-          code: `# Підрахунок частоти
-words = ["sql", "python", "sql", "dax", "python", "sql"]
-counts = {}
-for w in words:
-    counts[w] = counts.get(w, 0) + 1
-print(counts)`,
-          output: `{'sql': 3, 'python': 2, 'dax': 1}`,
+          code: `# Лічильник: скільки разів купили товар
+sold = {"кава": 7}
+sold["кава"] = sold.get("кава", 0) + 1
+sold["чай"] = sold.get("чай", 0) + 1
+print(sold)`,
+          output: `{'кава': 8, 'чай': 1}`,
         },
         {
           code: `# Вкладені словники
@@ -270,32 +345,36 @@ print(d)`,
 print(d.get("phone", "н/д"))`,
         },
         {
-          task: 'Дано список <code>["a", "b", "a", "c", "b", "a"]</code>. Підрахуй, скільки разів кожна літера зустрічається. Виведи словник.',
-          starter: `letters = ["a", "b", "a", "c", "b", "a"]
+          task: 'На складі <code>stock = {"хліб": 12, "молоко": 8}</code>. Продали 3 хлібини: зменш залишок хліба і виведи словник.',
+          starter: `stock = {"хліб": 12, "молоко": 8}
 # твій код
 `,
-          expected: `{'a': 3, 'b': 2, 'c': 1}`,
-          solution: `letters = ["a", "b", "a", "c", "b", "a"]
-counts = {}
-for ch in letters:
-    counts[ch] = counts.get(ch, 0) + 1
-print(counts)`,
+          expected: `{'хліб': 9, 'молоко': 8}`,
+          solution: `stock = {"хліб": 12, "молоко": 8}
+stock["хліб"] = stock["хліб"] - 3
+print(stock)`,
         },
         {
-          task: 'Знайди ключ з максимальним значенням у словнику <code>{"x": 10, "y": 45, "z": 23}</code>.',
-          starter: `d = {"x": 10, "y": 45, "z": 23}
+          task: 'Дано <code>visits = {"Київ": 3, "Львів": 1}</code> і <code>city = "Одеса"</code>. Додай місту з <code>city</code> один візит так, щоб код не падав, коли такого міста у словнику ще немає. Виведи словник.',
+          starter: `visits = {"Київ": 3, "Львів": 1}
+city = "Одеса"
 # твій код
 `,
-          expected: 'y',
-          solution: `d = {"x": 10, "y": 45, "z": 23}
-print(max(d, key=d.get))`,
+          expected: `{'Київ': 3, 'Львів': 1, 'Одеса': 1}`,
+          solution: `visits = {"Київ": 3, "Львів": 1}
+city = "Одеса"
+visits[city] = visits.get(city, 0) + 1
+print(visits)`,
+          hint: 'Візьми через .get, скільки візитів уже є, із запасним нулем, додай один і запиши під тим самим ключем.',
         },
       ],
     },
     {
       id: 'l2-3',
       title: 'Кортежі та множини',
-      theory: `<p><strong>Кортеж (tuple)</strong> схожий на список, але змінити його не можна: <code>(10, 20)</code>. Його розпаковують у змінні: <code>x, y = point</code>. Функція, що повертає кілька значень через кому, теж повертає кортеж. У прикладі нижче <code>def</code> створює власну функцію, про це урок 4.1.</p>
+      what: `Дві колекції для особливих випадків: кортеж для значень, які завжди ходять разом, і множина для набору без повторів.`,
+      where: `кортеж це координати на карті, колір пікселя, розмір коробки. Множина каже, скільки різних людей було на сайті, хто купував і минулого місяця, і цього, чи є картка в чорному списку.`,
+      theory: `<p><strong>Кортеж (tuple)</strong> схожий на список, але змінити його не можна: <code>(10, 20)</code>. Елементи беруть за номером: <code>point[0]</code>. Часто кортеж одразу розкладають на окремі змінні, це розпакування: <code>x, y = point</code>.</p>
 <figure data-visual="unpack"></figure>
 <p><strong>Множина (set)</strong> зберігає лише унікальні значення і не має порядку: <code>{1, 2, 3}</code>. Її роблять зі списку, щоб прибрати повтори: <code>set([1, 2, 2])</code> дає <code>{1, 2}</code>. Перевірка <code>x in множина</code> швидка навіть на мільйоні елементів.</p>
 <p>Операції над множинами:</p>
@@ -317,18 +396,19 @@ x, y = point` },
       },
       examples: [
         {
-          code: `# Tuple - незмінний
+          code: `# Кортеж: беремо за номером і розпаковуємо
 point = (10, 20)
+print(point[0])
 x, y = point
 print(x, y)
 
-def stats(nums):
-    return min(nums), max(nums), sum(nums)/len(nums)
-
-lo, hi, avg = stats([5, 8, 12, 3, 9])
-print(lo, hi, avg)`,
-          output: `10 20
-3 12 7.4`,
+# Список кортежів: одна пара на кожне замовлення
+orders = [("кава", 45), ("чай", 30)]
+name, price = orders[0]
+print(name, price)`,
+          output: `10
+10 20
+кава 45`,
         },
         {
           code: `nums = [1, 2, 2, 3, 3, 3, 4]

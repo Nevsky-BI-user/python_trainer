@@ -33,13 +33,14 @@ export function exercisePayload(exercise, code) {
 /**
  * Корисне навантаження для кроку задачі практикуму: дані задачі і еталонні
  * розв'язки попередніх кроків виконуються перед кодом учня (вивід приховано),
+ * а файли задачі (src/content/data) лежать поруч із кодом: pd.read_csv("bikes.csv").
  * тож стан даних завжди такий, як описано в умові кроку.
  */
 export function stepPayload(task, stepIndex, code) {
   const prelude = [];
   if (task.setup) prelude.push(task.setup);
   for (let i = 0; i < stepIndex; i += 1) prelude.push(task.steps[i].solution);
-  return { code, prelude, check: task.steps[stepIndex].check || null };
+  return { code, prelude, check: task.steps[stepIndex].check || null, files: task.files };
 }
 
 /**

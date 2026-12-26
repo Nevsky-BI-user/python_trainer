@@ -4,11 +4,12 @@ const FORBIDDEN = /[\u2013\u2014]/;
 
 const KEYS = {
   module: ['id', 'title', 'lessons'],
-  lesson: ['id', 'title', 'theory', 'visuals', 'examples', 'exercises'],
+  lesson: ['id', 'title', 'what', 'where', 'theory', 'visuals', 'examples', 'exercises'],
   example: ['code', 'output', 'images'],
   exercise: ['task', 'starter', 'solution', 'expected', 'check', 'hint'],
   level: ['id', 'level', 'title', 'description', 'tasks'],
-  task: ['id', 'title', 'story', 'setup', 'skills', 'steps'],
+  task: ['id', 'title', 'after', 'question', 'story', 'setup', 'files', 'source', 'skills', 'steps'],
+  source: ['name', 'url', 'license', 'changes'],
   step: ['title', 'task', 'starter', 'solution', 'expected', 'check', 'hint'],
 };
 
@@ -57,6 +58,8 @@ export function validateContent({ modules, levels }) {
       keys(lesson, 'lesson', lw);
       need(lesson, 'id', lw);
       need(lesson, 'title', lw);
+      need(lesson, 'what', lw);
+      need(lesson, 'where', lw);
       need(lesson, 'theory', lw);
       uniq(lesson.id, lw);
       const marks = [...String(lesson.theory).matchAll(/<figure data-visual="([^"]*)"><\/figure>/g)].map(([, key]) => key);
@@ -85,6 +88,9 @@ export function validateContent({ modules, levels }) {
     }
   }
 
+  // Задачі йдуть у порядку уроків, після яких вони до снаги: «наступна задача» не забігає вперед.
+  const lessonIds = (modules || []).flatMap((m) => (m.lessons || []).map((l) => l.id));
+  let reached = 0;
   for (const [li, level] of (levels || []).entries()) {
     const lw = `рівень ${level?.id ?? li}`;
     keys(level, 'level', lw);
@@ -100,6 +106,18 @@ export function validateContent({ modules, levels }) {
       need(task, 'id', tw);
       need(task, 'title', tw);
       need(task, 'story', tw);
+      need(task, 'question', tw);
+      const place = lessonIds.indexOf(task.after);
+      if (place < 0) problems.push(`${tw}: after має бути id уроку, після якого задача до снаги`);
+      else if (place < reached) problems.push(`${tw}: стоїть після задачі пізнішого уроку, зміни порядок`);
+      reached = Math.max(reached, place);
+      if (task.files !== undefined && !(Array.isArray(task.files) && task.files.every(isStr))) problems.push(`${tw}: files має бути списком назв файлів із src/content/data`);
+      if (task.files && !task.source) problems.push(`${tw}: дані з файлу мають джерело (source)`);
+      if (task.source) {
+        keys(task.source, 'source', `${tw}/source`);
+        need(task.source, 'name', `${tw}/source`);
+        need(task.source, 'url', `${tw}/source`);
+      }
       uniq(task.id, tw);
       if (task.setup !== undefined && !isStr(task.setup)) problems.push(`${tw}: setup має бути рядком`);
       if (!need(task, 'steps', tw, 'array')) continue;

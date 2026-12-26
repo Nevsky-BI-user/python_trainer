@@ -31,7 +31,7 @@ describe('малюнки теорії', () => {
   });
 
   it('малюнок не підказує розвʼязку вправи: той самий вираз над тими самими даними', () => {
-    const plain = (code) => code.replace(/^\s*import .*$/gm, '').replace(/\s+/g, '');
+    const plain = (code) => code.replace(/^\s*(import|from) .*$/gm, '').replace(/\s+/g, '');
     for (const lesson of lessons) {
       const solutions = lesson.exercises.map((e) => plain(e.solution));
       for (const [key, spec] of Object.entries(lesson.visuals)) {
