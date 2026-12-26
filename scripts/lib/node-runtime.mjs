@@ -16,14 +16,17 @@ export async function createNodeRuntime() {
   if (pyodide.version !== PYODIDE_VERSION) {
     throw new Error(`Pyodide у Node ${pyodide.version}, а застосунок вантажить ${PYODIDE_VERSION}`);
   }
-  const harness = await readFile(path.join(ROOT, 'src', 'runtime', 'harness.py'), 'utf8');
   pyodide.FS.mkdirTree('/home/pyodide/trainer');
-  pyodide.FS.writeFile('/home/pyodide/trainer/trainer_harness.py', harness);
+  for (const name of ['harness', 'explain']) {
+    const source = await readFile(path.join(ROOT, 'src', 'runtime', `${name}.py`), 'utf8');
+    pyodide.FS.writeFile(`/home/pyodide/trainer/trainer_${name}.py`, source);
+  }
   pyodide.runPython('import sys\nsys.path.insert(0, "/home/pyodide/trainer")\nimport trainer_harness');
   const runJson = pyodide.runPython('trainer_harness.run_json');
 
   return {
     version: pyodide.version,
+    pyodide,
     async run(payload) {
       const sources = [payload.code, payload.check, ...(payload.prelude || [])].filter(Boolean).join('\n');
       await pyodide.loadPackagesFromImports(sources, { messageCallback: () => {}, errorCallback: () => {} });

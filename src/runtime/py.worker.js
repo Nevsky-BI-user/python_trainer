@@ -1,6 +1,7 @@
 // Web Worker з Pyodide: важкий Python не блокує інтерфейс, а нескінченний цикл
 // зупиняється перезапуском воркера (див. client.js).
 import harnessSource from './harness.py?raw';
+import explainSource from './explain.py?raw';
 import { PYODIDE_INDEX_URL } from './version.js';
 
 let pyodide = null;
@@ -14,6 +15,7 @@ async function init() {
   pyodide = await loadPyodide({ indexURL: PYODIDE_INDEX_URL, stdout: () => {}, stderr: () => {} });
   pyodide.FS.mkdirTree('/home/pyodide/trainer');
   pyodide.FS.writeFile('/home/pyodide/trainer/trainer_harness.py', harnessSource);
+  pyodide.FS.writeFile('/home/pyodide/trainer/trainer_explain.py', explainSource);
   pyodide.runPython('import sys\nsys.path.insert(0, "/home/pyodide/trainer")\nimport trainer_harness');
   runJson = pyodide.runPython('trainer_harness.run_json');
   post({ type: 'status', state: 'ready', detail: `Python ${pyodide.runPython('import sys; sys.version.split()[0]')}` });

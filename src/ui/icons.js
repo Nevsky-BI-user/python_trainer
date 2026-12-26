@@ -19,6 +19,10 @@ const PATHS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
   database: '<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
+  chat: '<path d="M4 5.5h16v11H11l-4.5 3.8v-3.8H4z"/><path d="M8 9.5h8M8 12.8h5"/>',
+  send: '<path d="M12 19V5.5M6 11l6-6 6 6"/>',
+  stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',
+  steps: '<path d="M4 6h9M4 12h13M4 18h6"/><path d="M15 15.5l4.5 2.8-4.5 2.8z"/>',
   stairs: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
 };
 

@@ -15,6 +15,8 @@ import { python, pythonLanguage } from '@codemirror/lang-python';
 import { syntaxHighlighting, indentOnInput, bracketMatching, indentUnit } from '@codemirror/language';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { highlightCode, classHighlighter } from '@lezer/highlight';
+import { blockSignatures, signatureHelp } from './signature-help.js';
+import { starterHints, textWithHints } from './starter-hints.js';
 
 const setErrorLine = StateEffect.define();
 const errorLineMark = Decoration.line({ class: 'cm-error-line' });
@@ -35,6 +37,25 @@ const errorLineField = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+const setStepLines = StateEffect.define();
+const stepLineMark = Decoration.line({ class: 'cm-step-line' });
+
+const stepLineField = StateField.define({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    if (tr.docChanged) return Decoration.none;
+    for (const e of tr.effects) {
+      if (!e.is(setStepLines)) continue;
+      const [from, to] = e.value ?? [1, 0];
+      const marks = [];
+      for (let n = from; n <= Math.min(to, tr.state.doc.lines); n += 1) marks.push(stepLineMark.range(tr.state.doc.line(n).from));
+      return Decoration.set(marks);
+    }
+    return deco;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
 const theme = EditorView.theme({
   '&': { backgroundColor: 'var(--code-bg)', color: 'var(--code-fg)', fontSize: '13.5px' },
   '.cm-content': { fontFamily: 'var(--font-mono)', padding: '10px 0', caretColor: 'var(--accent)' },
@@ -47,13 +68,16 @@ const theme = EditorView.theme({
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'var(--code-selection) !important' },
   '.cm-matchingBracket': { backgroundColor: 'var(--code-bracket)', outline: 'none' },
   '.cm-error-line': { backgroundColor: 'var(--err-line)' },
+  '.cm-line.cm-step-line': { backgroundColor: 'var(--step-line)', boxShadow: 'inset 3px 0 0 var(--marker)' },
 });
 
 /**
  * Створює редактор. onRun/onCheck викликаються з Ctrl+Enter і Ctrl+Shift+Enter.
- * Повертає { view, getValue, setValue, markError, focus }.
+ * starter: стартовий код вправи, його рядки-коментарі працюють як підказки (starter-hints.js).
+ * prelude: код, що виконується перед кодом учня, з нього підказки аргументів беруть типи змінних.
+ * Повертає { view, getValue, setValue, markError, markStep, focus }.
  */
-export function createEditor(parent, { doc = '', onChange, onRun, onCheck, label = 'Редактор коду' } = {}) {
+export function createEditor(parent, { doc = '', starter = '', prelude = '', onChange, onRun, onCheck, label = 'Редактор коду' } = {}) {
   const runKeys = keymap.of([
     { key: 'Mod-Enter', run: () => (onRun?.(), true) },
     { key: 'Mod-Shift-Enter', run: () => (onCheck?.(), true) },
@@ -76,14 +100,18 @@ export function createEditor(parent, { doc = '', onChange, onRun, onCheck, label
         bracketMatching(),
         closeBrackets(),
         highlightActiveLine(),
+        EditorView.lineWrapping,
         python(),
         syntaxHighlighting(classHighlighter),
         errorLineField,
+        stepLineField,
+        starterHints(starter),
+        signatureHelp(prelude),
         theme,
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
         EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' }),
         EditorView.updateListener.of((u) => {
-          if (u.docChanged) onChange?.(u.state.doc.toString());
+          if (u.docChanged) onChange?.(textWithHints(u.state));
         }),
       ],
     }),
@@ -98,16 +126,38 @@ export function createEditor(parent, { doc = '', onChange, onRun, onCheck, label
     markError(line) {
       view.dispatch({ effects: setErrorLine.of(line || null) });
     },
+    /** Рядки поточного кроку [від, до]; довгий редактор прокручується всередині, сторінка стоїть. */
+    markStep(lines) {
+      view.dispatch({ effects: setStepLines.of(lines || null) });
+      if (!lines || lines[0] > view.state.doc.lines) return;
+      const block = view.lineBlockAt(view.state.doc.line(lines[0]).from);
+      const { scrollTop, clientHeight } = view.scrollDOM;
+      if (block.top < scrollTop || block.bottom > scrollTop + clientHeight) view.scrollDOM.scrollTop = block.top - clientHeight / 3;
+    },
     focus: () => view.focus(),
   };
 }
 
-/** Підсвічений код у <pre><code> без редактора (для прикладів і розв'язків). */
-export function highlightedBlock(code) {
+/**
+ * Підсвічений код у <pre><code> без редактора (для прикладів і розв'язків), з підказкою на іменах функцій.
+ * Кожен рядок окремий .line: довгий переноситься з відступом, поточний крок підсвічується (markLines).
+ */
+export function highlightedBlock(code, { prelude = '' } = {}) {
   const pre = document.createElement('pre');
   pre.className = 'code-static';
   const el = document.createElement('code');
   const tree = pythonLanguage.parser.parse(code);
+  const lines = code.split('\n');
+  let offset = 0;
+  let row = null;
+  const startRow = () => {
+    const indent = lines[el.childElementCount].match(/^ */)[0].length;
+    row = document.createElement('span');
+    row.className = 'line';
+    row.style.setProperty('--indent', indent);
+    el.appendChild(row);
+  };
+  startRow();
   highlightCode(
     code,
     tree,
@@ -117,13 +167,25 @@ export function highlightedBlock(code) {
         const span = document.createElement('span');
         span.className = classes;
         span.textContent = text;
-        el.appendChild(span);
+        span.dataset.at = offset;
+        row.appendChild(span);
       } else {
-        el.appendChild(document.createTextNode(text));
+        row.appendChild(document.createTextNode(text));
       }
+      offset += text.length;
     },
-    () => el.appendChild(document.createTextNode('\n')),
+    () => {
+      row.appendChild(document.createTextNode('\n'));
+      offset += 1;
+      startRow();
+    },
   );
   pre.appendChild(el);
+  blockSignatures(pre, { code, tree, prelude });
   return pre;
+}
+
+/** Підсвічує рядки [від, до] у блоці highlightedBlock; null знімає підсвітку. */
+export function markLines(pre, lines) {
+  pre.querySelectorAll('.line').forEach((row, i) => row.classList.toggle('is-now', Boolean(lines) && i + 1 >= lines[0] && i + 1 <= lines[1]));
 }

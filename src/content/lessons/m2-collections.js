@@ -5,9 +5,39 @@ export default {
     {
       id: 'l2-1',
       title: 'Списки (lists)',
-      theory: `<p>Список: впорядкована, змінювана колекція: <code>[1, 2, 3]</code>. Може містити різні типи.</p>
-<p>Додавання: <code>.append(x)</code> (в кінець), <code>.insert(i, x)</code>, <code>.extend([...])</code>. Видалення: <code>.remove(x)</code>, <code>.pop(i)</code>, <code>del lst[i]</code>.</p>
-<p>Сортування: <code>.sort()</code> (на місці), <code>sorted(lst)</code> (нова копія). Реверс: <code>.reverse()</code> або <code>[::-1]</code>.</p>`,
+      theory: `<p>Список зберігає значення по порядку: <code>[120, 350, 80]</code>. Елементи беруть за номером з нуля, зрізи такі самі, як у рядків: <code>nums[1:4]</code>, <code>nums[-2:]</code> (останні два), <code>nums[::2]</code> (кожен другий).</p>
+<figure data-visual="slices"></figure>
+<p>Методи, що змінюють сам список:</p>
+<ul>
+<li><code>.append(x)</code>: додає x у кінець</li>
+<li><code>.insert(i, x)</code>: вставляє x на місце з номером i, решта зсувається</li>
+<li><code>.extend([...])</code>: додає в кінець усі елементи іншого списку</li>
+<li><code>.remove(x)</code>: видаляє перше входження значення x</li>
+<li><code>.pop()</code>: видаляє останній елемент і повертає його, <code>.pop(i)</code> робить це з елементом номер i</li>
+<li><code>.sort()</code> і <code>.reverse()</code>: сортує і перевертає список на місці</li>
+</ul>
+<figure data-visual="methods"></figure>
+<p>Функції, що список не змінюють:</p>
+<ul>
+<li><code>len(список)</code>: кількість елементів, <code>sum(список)</code>: сума, <code>min(список)</code> і <code>max(список)</code>: найменше і найбільше</li>
+<li><code>sorted(список)</code>: повертає новий відсортований список. <code>sorted([3, 1, 2])</code> дає <code>[1, 2, 3]</code></li>
+<li><code>sorted(список, reverse=True)</code>: за спаданням. <code>sorted([3, 1, 2], reverse=True)</code> дає <code>[3, 2, 1]</code></li>
+<li><code>sorted(список, key=функція)</code>: порівнює не самі елементи, а те, що для них повертає функція. З <code>key=str.lower</code> слова сортуються без огляду на регістр</li>
+</ul>
+<figure data-visual="sorted"></figure>
+<p>Елемент за номером видаляє і оператор <code>del nums[0]</code>.</p>`,
+      visuals: {
+        slices: { kind: 'cells', slice: true, setup: 'nums = [120, 350, 80, 410, 95]', base: 'nums', show: ['nums[1:4]', 'nums[-2:]', 'nums[::2]', 'nums[::-1]'] },
+        methods: { kind: 'trace', code: `items = ["чай", "кава"]
+items.append("сік")
+items.insert(1, "вода")
+last = items.pop()
+items.reverse()` },
+        sorted: { kind: 'trace', code: `nums = [3, 1, 2]
+up = sorted(nums)
+down = sorted(nums, reverse=True)
+nums.sort()` },
+      },
       examples: [
         {
           code: `sales = [120, 350, 80, 410, 290]
@@ -134,9 +164,29 @@ print(lst)`,
     {
       id: 'l2-2',
       title: 'Словники (dicts)',
-      theory: `<p>Словник: колекція пар "ключ-значення": <code>{"name": "Іван", "age": 30}</code>. Доступ за ключем: <code>d["name"]</code>.</p>
-<p>Безпечний доступ: <code>d.get("key", default)</code>: не падає, якщо ключа немає.</p>
-<p>Корисні методи: <code>.keys()</code>, <code>.values()</code>, <code>.items()</code>, <code>.update({...})</code>, <code>.pop("key")</code>.</p>`,
+      theory: `<p>Словник зберігає пари «ключ: значення»: <code>{"name": "Іван", "age": 30}</code>. Значення беруть за ключем: <code>user["name"]</code>. Так само додають і змінюють: <code>user["age"] = 31</code>. Ключа немає, буде помилка <code>KeyError</code>.</p>
+<figure data-visual="keys"></figure>
+<p>Методи словника:</p>
+<ul>
+<li><code>.get(ключ, запасне)</code>: значення за ключем, а якщо ключа немає, то запасне. <code>{"a": 1}.get("b", 0)</code> дає <code>0</code></li>
+<li><code>.keys()</code> і <code>.values()</code>: усі ключі та всі значення. <code>sum({"a": 1, "b": 2}.values())</code> дає <code>3</code></li>
+<li><code>.items()</code>: усі пари (ключ, значення), зручно для циклу</li>
+<li><code>.update({...})</code>: додає пари з іншого словника, однакові ключі перезаписує</li>
+<li><code>.pop(ключ)</code>: видаляє пару і повертає її значення</li>
+</ul>
+<p><strong>Цикл по словнику</strong>: <code>for key, value in prices.items():</code> бере пари по черзі, і рядки з відступом нижче виконуються для кожної. Докладно про цикли в уроці 3.2.</p>
+<p>Підрахунок частоти тримається на <code>.get</code>: <code>counts[w] = counts.get(w, 0) + 1</code> бере старий лічильник або нуль і додає одиницю.</p>
+<figure data-visual="count"></figure>
+<p>У словнику може лежати інший словник, тоді ключі пишуть один за одним: <code>employees["E002"]["name"]</code>.</p>
+<figure data-visual="nested"></figure>`,
+      visuals: {
+        keys: { kind: 'cells', setup: 'user = {"name": "Іван", "age": 30, "city": "Львів"}', base: 'user', show: ['user["name"]', 'user["age"]', 'user["city"]'] },
+        count: { kind: 'trace', code: `words = ["так", "ні", "так"]
+counts = {}
+for w in words:
+    counts[w] = counts.get(w, 0) + 1` },
+        nested: { kind: 'chain', setup: 'employees = {"E001": {"name": "Олена", "salary": 42000}, "E002": {"name": "Петро", "salary": 38000}}', start: 'employees', steps: ['["E002"]', '["name"]'], label: 'employees' },
+      },
       examples: [
         {
           code: `user = {"name": "Олена", "age": 28, "city": "Львів"}
@@ -245,9 +295,26 @@ print(max(d, key=d.get))`,
     {
       id: 'l2-3',
       title: 'Кортежі та множини',
-      theory: `<p><strong>Кортеж (tuple)</strong>: як список, але незмінний: <code>(1, 2, 3)</code>. Швидший і безпечніший, коли дані не мають змінюватись.</p>
-<p><strong>Множина (set)</strong>: невпорядкована колекція унікальних значень: <code>{1, 2, 3}</code>. Швидкий пошук членства, видалення дублікатів.</p>
-<p>Операції над множинами: <code>|</code> (об'єднання), <code>&</code> (перетин), <code>-</code> (різниця).</p>`,
+      theory: `<p><strong>Кортеж (tuple)</strong> схожий на список, але змінити його не можна: <code>(10, 20)</code>. Його розпаковують у змінні: <code>x, y = point</code>. Функція, що повертає кілька значень через кому, теж повертає кортеж. У прикладі нижче <code>def</code> створює власну функцію, про це урок 4.1.</p>
+<figure data-visual="unpack"></figure>
+<p><strong>Множина (set)</strong> зберігає лише унікальні значення і не має порядку: <code>{1, 2, 3}</code>. Її роблять зі списку, щоб прибрати повтори: <code>set([1, 2, 2])</code> дає <code>{1, 2}</code>. Перевірка <code>x in множина</code> швидка навіть на мільйоні елементів.</p>
+<p>Операції над множинами:</p>
+<ul>
+<li><code>|</code>: усе, що є хоч в одній. <code>{1, 2} | {2, 3}</code> дає <code>{1, 2, 3}</code></li>
+<li><code>&amp;</code>: спільне. <code>{1, 2} &amp; {2, 3}</code> дає <code>{2}</code></li>
+<li><code>-</code>: є в першій, немає в другій. <code>{1, 2} - {2, 3}</code> дає <code>{1}</code></li>
+<li><code>^</code>: є лише в одній із двох. <code>{1, 2} ^ {2, 3}</code> дає <code>{1, 3}</code></li>
+</ul>
+<figure data-visual="venn"></figure>
+<p>Функція <code>list(x)</code> робить список із множини, словника чи кортежу. <code>sorted(множина)</code> повертає відсортований список.</p>
+<p><strong>Прибрати повтори і зберегти порядок</strong>: <code>list(dict.fromkeys(emails))</code>. <code>dict.fromkeys(список)</code> створює словник, де ключами стають елементи списку: ключі не повторюються і лишаються в порядку першої появи.</p>
+<figure data-visual="unique"></figure>`,
+      visuals: {
+        unpack: { kind: 'trace', code: `point = (10, 20)
+x, y = point` },
+        venn: { kind: 'venn', setup: 'a = {"Київ", "Львів", "Одеса"}\nb = {"Львів", "Одеса", "Суми"}', a: 'a', b: 'b', show: ['a | b', 'a & b', 'a - b', 'a ^ b'] },
+        unique: { kind: 'chain', setup: 'emails = ["ira@x.ua", "oleh@x.ua", "ira@x.ua"]', start: 'emails', steps: ['dict.fromkeys(…)', 'list(…)'], label: 'emails' },
+      },
       examples: [
         {
           code: `# Tuple - незмінний

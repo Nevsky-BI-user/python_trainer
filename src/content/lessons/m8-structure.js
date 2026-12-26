@@ -6,10 +6,36 @@ export default {
       id: 'l8-1',
       title: 'Зведені таблиці',
       theory: `<p><strong>Зведена таблиця</strong> розкладає одне число за двома розрізами: по рядках одна ознака, по колонках інша, у клітинках агрегат. У pandas це <code>df.pivot_table(index="city", columns="month", values="amount", aggfunc="sum")</code>. Рядки й колонки впорядковуються за значенням, тому місяці краще писати як <code>2024-01</code>: з назвами <code>Jan</code>, <code>Feb</code> лютий опиниться перед січнем.</p>
+<figure data-visual="pivot"></figure>
 <p>Без <code>aggfunc</code> pandas рахує <strong>середнє</strong>, а не суму: це найчастіша помилка новачка. Порожні комбінації дають <code>NaN</code>; <code>fill_value=0</code> ставить нуль там, де продажів справді не було. <code>margins=True</code> додає рядок і колонку підсумків, назву їм дає <code>margins_name="Total"</code>.</p>
 <p><code>pd.crosstab(df["city"], df["channel"])</code> рахує, скільки разів трапилась кожна пара значень. З <code>normalize="index"</code> кожен рядок перетворюється на частки, що в сумі дають 1: так видно структуру, а не обсяг.</p>
+<figure data-visual="crosstab"></figure>
 <p>Дані бувають <strong>широкі</strong> (місяці в колонках) і <strong>довгі</strong> (одна колонка «місяць», одна колонка «значення»). Групувати, фільтрувати і малювати зручніше довгі. <code>df.melt(id_vars="shop", var_name="month", value_name="amount")</code> перетворює широку таблицю на довгу.</p>
+<figure data-visual="melt"></figure>
 <p>Зворотний крок: <code>long.pivot(index="shop", columns="month", values="amount")</code>. <code>pivot</code> нічого не агрегує, тож кожна пара рядок-колонка має траплятися один раз, інакше буде помилка. Якщо пари повторюються, потрібен <code>pivot_table</code> з <code>aggfunc</code>.</p>`,
+      visuals: {
+        pivot: {
+          kind: 'frames',
+          paint: 'city',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"city": ["Київ", "Львів", "Київ", "Львів", "Київ"], "month": ["2024-01", "2024-01", "2024-02", "2024-02", "2024-02"], "amount": [100, 80, 120, 90, 30]})',
+          from: ['df'],
+          ops: ['df.pivot_table(index="city", columns="month", values="amount", aggfunc="sum")', 'df.pivot_table(index="city", columns="month", values="amount")'],
+        },
+        crosstab: {
+          kind: 'frames',
+          paint: 'city',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"city": ["Київ", "Київ", "Львів", "Київ", "Львів", "Київ"], "channel": ["сайт", "сайт", "сайт", "зал", "зал", "сайт"]})',
+          from: ['df'],
+          ops: ['pd.crosstab(df["city"], df["channel"])', 'pd.crosstab(df["city"], df["channel"], normalize="index")'],
+        },
+        melt: {
+          kind: 'frames',
+          paint: 'shop',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"shop": ["Центр", "Вокзал"], "Січ": [100, 70], "Лют": [120, 65]})',
+          from: ['df'],
+          ops: ['df.melt(id_vars="shop", var_name="month", value_name="amount")'],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
@@ -258,7 +284,18 @@ Mall      410   450  -40`,
       theory: `<p>Щоб рахувати за місяцями чи тижнями, дата має бути датою, а не рядком: <code>df["date"] = pd.to_datetime(df["date"])</code>. Після цього доступний аксесор <code>.dt</code>.</p>
 <p><code>df["date"].dt.to_period("M")</code> перетворює дату на <strong>період</strong> <code>2024-03</code>. За такою колонкою групують як за звичайною категорією: <code>df.groupby(df["date"].dt.to_period("M"))["amount"].sum()</code>. Тиждень дає <code>to_period("W")</code>: період з понеділка по неділю, друкується як <code>2024-03-04/2024-03-10</code>.</p>
 <p><code>resample</code> групує за часом на <code>DatetimeIndex</code>: <code>df.set_index("date").resample("ME")["amount"].sum()</code>. Мітка рядка тут дата кінця періоду. Правило для кінця місяця в pandas 3 це <code>"ME"</code> (старе <code>"M"</code> дає помилку), тиждень <code>"W"</code> (закінчується в неділю), день <code>"D"</code>. Замість <code>set_index</code> можна передати колонку: <code>df.resample("ME", on="date")</code>.</p>
-<p>Пропущені періоди. <code>groupby</code> показує лише ті місяці, де були записи: місяць без продажів просто зникає, і графік чи середнє стають брехливими. <code>resample(...).sum()</code> сам додає порожні періоди з нулем. Після <code>groupby</code> повний ряд будують так: <code>s.reindex(pd.period_range("2024-01", "2024-06", freq="M"), fill_value=0)</code>.</p>`,
+<p>Пропущені періоди. <code>groupby</code> показує лише ті місяці, де були записи: місяць без продажів просто зникає, і графік чи середнє стають брехливими. <code>resample(...).sum()</code> сам додає порожні періоди з нулем. Після <code>groupby</code> повний ряд будують так: <code>s.reindex(pd.period_range("2024-01", "2024-06", freq="M"), fill_value=0)</code>.</p>
+<figure data-visual="periods"></figure>
+<p>Коли період з найбільшим значенням треба назвати, <code>s.idxmax()</code> повертає підпис рядка з максимумом (тут дату чи період), а <code>s.max()</code> саме значення. Для мінімуму є <code>s.idxmin()</code>.</p>`,
+      visuals: {
+        periods: {
+          kind: 'frames',
+          paint: 'month',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"date": pd.to_datetime(["2024-01-05", "2024-01-20", "2024-03-02", "2024-03-15"]), "amount": [100, 50, 70, 30]})\ndf["month"] = df["date"].dt.to_period("M")',
+          from: ['df'],
+          ops: ['df.groupby("month")["amount"].sum()', { code: 'df.resample("ME", on="date")["amount"].sum()', paint: 'result.index.to_period("M")' }],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
@@ -512,8 +549,30 @@ print(best.date(), weekly.max())`,
       theory: `<p>Динаміку рахують по відсортованому за часом ряду. <code>s.diff()</code> дає приріст до попереднього рядка в одиницях, <code>s.pct_change()</code> дає відносну зміну (0.25 означає +25%). Перший рядок завжди <code>NaN</code>: попереднього значення немає.</p>
 <p><code>s.shift(1)</code> зсуває ряд на один крок униз, тобто ставить поруч попереднє значення. З нього збирається будь-яке порівняння: <code>s - s.shift(1)</code> те саме, що <code>diff()</code>, а <code>shift(12)</code> на місячних даних дає той самий місяць минулого року.</p>
 <p><code>s.cumsum()</code> дає наростальний підсумок з початку періоду. <code>s.rolling(3).mean()</code> рахує ковзне середнє за три точки: згладжує шум, але перші два значення <code>NaN</code>, бо трьох точок ще немає.</p>
+<figure data-visual="dynamics"></figure>
 <p><code>s.rank(ascending=False)</code> ставить місце: 1 у найбільшого. Однакові значення за замовчуванням отримують середнє місце (2.5), з <code>method="min"</code> обидва отримують 2, а наступний 4. <code>df.nlargest(3, "amount")</code> повертає три рядки з найбільшими значеннями, без повного сортування.</p>
-<p>Коли в таблиці кілька рядів (магазини, міста), динаміку рахують усередині групи: <code>df.groupby("shop")["amount"].diff()</code>. Інакше перший місяць одного магазину порівняється з останнім місяцем попереднього.</p>`,
+<figure data-visual="rank"></figure>
+<p>Коли в таблиці кілька рядів (магазини, міста), динаміку рахують усередині групи: <code>df.groupby("shop")["amount"].diff()</code>. Інакше перший місяць одного магазину порівняється з останнім місяцем попереднього.</p>
+<figure data-visual="bygroup"></figure>`,
+      visuals: {
+        dynamics: {
+          kind: 'rows',
+          setup: 'import pandas as pd\ns = pd.Series([96, 120, 90, 135])',
+          rows: [['місяць', '["січ", "лют", "бер", "кві"]'], ['s', 's'], ['s.shift(1)', 's.shift(1)'], ['s.diff()', 's.diff()'], ['s.pct_change()', 's.pct_change()'], ['s.cumsum()', 's.cumsum()'], ['s.rolling(3).mean()', 's.rolling(3).mean()']],
+        },
+        rank: {
+          kind: 'rows',
+          setup: 'import pandas as pd\ns = pd.Series([50, 80, 95, 80])',
+          rows: [['s', 's'], ['s.rank(ascending=False)', 's.rank(ascending=False)'], ['s.rank(ascending=False, method="min")', 's.rank(ascending=False, method="min")']],
+        },
+        bygroup: {
+          kind: 'frames',
+          paint: 'shop',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"shop": ["Центр", "Центр", "Вокзал", "Вокзал"], "month": ["січ", "лют", "січ", "лют"], "amount": [100, 130, 40, 35]})',
+          from: ['df'],
+          ops: [{ code: 'df["diff"] = df.groupby("shop")["amount"].diff()', show: 'df', fresh: ['diff'] }, { code: 'df["diff"] = df["amount"].diff()', show: 'df', fresh: ['diff'] }],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
@@ -749,9 +808,26 @@ print(df[df["change"] < 0])`,
       title: 'Групи і сегменти',
       theory: `<p><code>pd.cut(s, bins=[0, 500, 2000, float("inf")], labels=["small", "medium", "large"])</code> розкладає числа по інтервалах з межами, які задаєш ти. За замовчуванням права межа входить в інтервал: 500 потрапить у <code>(0, 500]</code>. <code>right=False</code> робить інтервали <code>[0, 500)</code>.</p>
 <p><code>pd.qcut(s, q=4, labels=["Q1", "Q2", "Q3", "Q4"])</code> ділить за квантилями: межі підбираються так, щоб у кожній групі було приблизно порівну рядків. <code>cut</code> відповідає на «скільки чеків до 500 грн», <code>qcut</code> на «хто в нижній чверті».</p>
+<figure data-visual="cut"></figure>
 <p>Іменовані агрегації дають одразу зрозумілі назви колонок: <code>df.groupby("city").agg(orders=("amount", "count"), revenue=("amount", "sum"))</code>. Ліворуч назва нової колонки, праворуч пара (колонка, функція).</p>
 <p><code>transform</code> рахує агрегат групи, але повертає його для кожного рядка, тож результат можна покласти поруч з даними: <code>df["city_total"] = df.groupby("city")["amount"].transform("sum")</code>. Частка рядка в групі: <code>df["amount"] / df["city_total"]</code>.</p>
-<p>Умовні колонки. <code>np.where(умова, "так", "ні")</code> для двох варіантів. Для кількох <code>np.select([умова1, умова2], ["A", "B"], default="інше")</code>: перевіряє умови по черзі, перша справджена перемагає, тож найвужчу умову ставлять першою.</p>`,
+<figure data-visual="transform"></figure>
+<p>Умовні колонки. <code>np.where(умова, "так", "ні")</code> для двох варіантів. Для кількох <code>np.select([умова1, умова2], ["A", "B"], default="інше")</code>: перевіряє умови по черзі, перша справджена перемагає, тож найвужчу умову ставлять першою.</p>
+<p>Після підрахунку рядки часто стоять не в тому порядку. <code>s.sort_index()</code> сортує за підписами рядків (тут за групами), а <code>sort_values()</code> за значеннями.</p>`,
+      visuals: {
+        cut: {
+          kind: 'rows',
+          setup: 'import pandas as pd\ns = pd.Series([90, 500, 501, 2000, 2500, 9000])',
+          rows: [['s', 's'], ['pd.cut(s, bins=[0, 500, 2000, float("inf")], labels=["S", "M", "L"])', 'pd.cut(s, bins=[0, 500, 2000, float("inf")], labels=["S", "M", "L"])'], ['pd.qcut(s, q=4, labels=["Q1", "Q2", "Q3", "Q4"])', 'pd.qcut(s, q=4, labels=["Q1", "Q2", "Q3", "Q4"])']],
+        },
+        transform: {
+          kind: 'frames',
+          paint: 'city',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"city": ["Київ", "Львів", "Київ", "Львів"], "amount": [100, 80, 300, 20]})',
+          from: ['df'],
+          ops: ['df.groupby("city")["amount"].sum()', { code: 'df["city_total"] = df.groupby("city")["amount"].transform("sum")', show: 'df', fresh: ['city_total'] }],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd

@@ -1,9 +1,14 @@
 // Картка вправи або кроку: умова, редактор, дії, підказка, розв'язок, результат.
 import { h } from './dom.js';
 import { icon } from './icons.js';
-import { createEditor, highlightedBlock } from './editor.js';
+import { createEditor, highlightedBlock, markLines } from './editor.js';
 import { renderResult, renderPending, renderInfra } from './result.js';
+import { createAssistant } from './assistant.js';
+import { createSteps } from './steps.js';
+import { describeAttempt } from '../core/assistant.js';
 import { judge } from '../core/evaluate.js';
+
+const PROMPTS = ['З чого почати?', 'Що не так у моєму коді?', 'Поясни помилку', 'Дай ще одну підказку'];
 
 /**
  * ctx: { store, runner }
@@ -13,12 +18,16 @@ import { judge } from '../core/evaluate.js';
  *   badge: підпис картки («Вправа 2», «Крок 3 з 5»),
  *   title: необов'язкова назва (для кроків),
  *   payload: (code) => корисне навантаження для запуску,
+ *   context: () => опис уроку чи задачі для асистента,
  *   onPassed: () => void (після зарахування),
  * }
  */
-export function createExercise(ctx, { id, item, badge, title = null, payload, onPassed }) {
+export function createExercise(ctx, { id, item, badge, title = null, payload, context, onPassed }) {
   const { store, runner } = ctx;
   const done = () => store.isDone(id);
+  const blocks = payload('').prelude;
+  const prelude = blocks.join('\n');
+  let last = null;
 
   const state = h('span', { class: 'card-state' });
   const syncState = () => {
@@ -38,7 +47,23 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, on
   // Підказка: звичайний текст (може містити «<» у порівняннях), тому не HTML.
   const hintBox = item.hint ? h('div', { class: 'reveal hint', hidden: true }, icon('bulb'), h('div', { class: 'hint-text' }, item.hint)) : null;
   const insertBtn = h('button', { class: 'btn ghost small', type: 'button' }, icon('copy'), h('span', {}, 'Вставити в редактор'));
-  const solBox = h('div', { class: 'reveal solution', hidden: true }, h('div', { class: 'reveal-head' }, h('span', { class: 'out-label' }, 'Еталонний розв\'язок'), insertBtn), highlightedBlock(item.solution));
+  const solCode = highlightedBlock(item.solution, { prelude });
+  const solSteps = createSteps({ runner, code: () => item.solution, prelude: blocks, mark: (lines) => markLines(solCode, lines), cls: 'ghost small' });
+  const solBox = h(
+    'div',
+    { class: 'reveal solution', hidden: true },
+    h('div', { class: 'reveal-head' }, h('span', { class: 'out-label' }, 'Еталонний розв\'язок'), h('span', { class: 'card-spacer' }), solSteps.btn, insertBtn),
+    solCode,
+    solSteps.box,
+  );
+  const steps = createSteps({ runner, code: () => editor.getValue(), prelude: blocks, mark: (lines) => editor.markStep(lines) });
+
+  const assistant = createAssistant({
+    id,
+    context,
+    attempt: () => describeAttempt({ code: editor.getValue(), last }),
+    prompts: PROMPTS,
+  });
 
   const card = h(
     'section',
@@ -46,16 +71,21 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, on
     h('header', { class: 'card-head' }, h('span', { class: 'badge' }, badge), title ? h('h3', { class: 'card-title' }, title) : null, h('span', { class: 'card-spacer' }), state),
     h('div', { class: 'prose task-text', html: item.task }),
     h('div', { class: 'editor-shell' }, host),
-    h('div', { class: 'actions' }, runBtn, checkBtn, h('span', { class: 'actions-spacer' }), hintBtn, solBtn, resetBtn),
+    h('div', { class: 'actions' }, runBtn, checkBtn, steps.btn, h('span', { class: 'actions-spacer' }), assistant.btn, hintBtn, solBtn, resetBtn),
+    steps.box,
     hintBox,
     solBox,
     result,
+    assistant.box,
   );
 
   const editor = createEditor(host, {
     doc: store.getCode(id) ?? item.starter,
+    starter: item.starter,
+    prelude,
     label: `${badge}: редактор коду`,
     onChange: (code) => {
+      steps.close();
       if (code === item.starter) store.clearCode(id);
       else store.setCode(id, code);
     },
@@ -86,9 +116,11 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, on
       return;
     }
     const res = outcome.result;
+    last = { code, result: res, verdict: null };
     if (res.errorLine) editor.markError(res.errorLine);
     if (mode === 'check') {
       const verdict = judge(item, res);
+      last.verdict = verdict;
       renderResult(result, { result: res, verdict, expected: item.expected });
       if (verdict.passed) {
         const first = !done();
@@ -120,9 +152,17 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, on
     editor.setValue(item.starter);
     store.clearCode(id);
     result.replaceChildren();
+    last = null;
     editor.focus();
   });
 
   syncState();
-  return { el: card, editor, destroy: () => editor.view.destroy() };
+  return {
+    el: card,
+    editor,
+    destroy() {
+      assistant.destroy();
+      editor.view.destroy();
+    },
+  };
 }

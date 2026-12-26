@@ -7,9 +7,37 @@ export default {
       title: 'Пропуски: знайти і вирішити',
       theory: `<p><strong>Пропуск</strong> у pandas позначається як <code>NaN</code> (у датах <code>NaT</code>). <code>df.isna()</code> дає таблицю True/False, <code>df.isna().sum()</code> рахує пропуски в кожній колонці, <code>df.isna().mean()</code> дає їхню частку. Рядки з пропуском в одній колонці: <code>df[df["amount"].isna()]</code>. Спершу подивись на ці рядки, а вже потім вирішуй, що з ними робити.</p>
 <p><strong>Видалити</strong>: <code>df.dropna()</code> прибирає рядок, якщо пропуск є хоч у якійсь колонці, і часто забирає забагато. <code>df.dropna(subset=["amount"])</code> прибирає лише рядки без ключового значення, решта пропусків лишається.</p>
+<figure data-visual="dropna"></figure>
 <p><strong>Заповнити</strong>: <code>fillna(значення)</code>. Для чисел зазвичай медіана (<code>median()</code>), вона менше за середнє реагує на викиди; для категорій мода, найчастіше значення: <code>df["size"].mode()[0]</code>. Точніше заповнювати в межах групи: <code>df.groupby("category")["price"].transform("median")</code> дає для кожного рядка медіану його категорії, її й передають у <code>fillna</code>. У pandas 3 результат присвоюють назад: <code>df["x"] = df["x"].fillna(...)</code>. Запис <code>df["x"].fillna(0, inplace=True)</code> таблицю не змінює.</p>
+<figure data-visual="groupfill"></figure>
 <p><strong>ffill</strong> (forward fill) протягує останнє відоме значення вниз. Це доречно, коли значення діє, доки не зміниться: залишок на складі, ціна, тариф. Рядки спершу сортують за часом. Якщо в таблиці кілька об'єктів, протягувати треба в межах кожного: <code>df.groupby("device")["temp"].ffill()</code>, інакше значення одного пристрою перетече в інший.</p>
-<p><strong>Коли краще лишити пропуск</strong>: якщо він сам щось означає (клієнт не залишив оцінку, дата звільнення порожня, бо людина працює), або якщо заповнення спотворить статистику (середня оцінка, «підтягнута» медіаною, виглядатиме певнішою, ніж є). Тоді пропуск лишають, а функції pandas (<code>mean</code>, <code>sum</code>) його просто пропускають.</p>`,
+<figure data-visual="ffill"></figure>
+<p><strong>Коли краще лишити пропуск</strong>: якщо він сам щось означає (клієнт не залишив оцінку, дата звільнення порожня, бо людина працює), або якщо заповнення спотворить статистику (середня оцінка, «підтягнута» медіаною, виглядатиме певнішою, ніж є). Тоді пропуск лишають, а функції pandas (<code>mean</code>, <code>sum</code>) його просто пропускають.</p>
+<p>Для перевірки знадобляться ще два методи. <code>df["size"].value_counts()</code> рахує, скільки разів трапляється кожне значення, найчастіше першим, а <code>value_counts(dropna=False)</code> показує і пропуски. <code>df.reset_index(drop=True)</code> після видалення рядків нумерує їх наново з нуля.</p>`,
+      visuals: {
+        dropna: {
+          kind: 'frames',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"client": ["Олена", None, "Ірина", "Тарас"], "amount": [100, 200, None, 400], "note": [None, "опт", "опт", "опт"]})',
+          from: ['df'],
+          ops: [{ code: 'df.dropna()', keep: true }, { code: 'df.dropna(subset=["amount"])', keep: true }],
+        },
+        groupfill: {
+          kind: 'frames',
+          paint: 'category',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"category": ["чай", "кава", "чай", "кава", "чай"], "price": [50, 200, None, None, 70]})',
+          from: ['df'],
+          ops: [
+            { code: 'df.groupby("category")["price"].transform("median")', paint: 'df["category"]' },
+            { code: 'df["price"].fillna(df.groupby("category")["price"].transform("median"))', paint: 'df["category"]' },
+            { code: 'df["price"].fillna(df["price"].median())', paint: 'df["category"]' },
+          ],
+        },
+        ffill: {
+          kind: 'rows',
+          setup: 'import numpy as np\nimport pandas as pd\ns = pd.Series([10, np.nan, np.nan, 40, np.nan, 30])',
+          rows: [['s', 's'], ['s.ffill()', 's.ffill()'], ['s.fillna(s.median())', 's.fillna(s.median())'], ['s.fillna(0)', 's.fillna(0)']],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
@@ -307,9 +335,26 @@ expect(all(approx(a, b) for a, b in zip(got, want) if b is not None), f"Очік
       title: 'Числа і типи з рядків',
       theory: `<p>Числа з вивантажень часто приходять рядками. У pandas 3 така колонка має тип <code>str</code>, і <code>sum()</code> на ній не додає, а склеює: <code>"12" + "7"</code> дає <code>"127"</code>. Тип колонок видно в <code>df.dtypes</code>. Якщо всі значення чисті, тип змінює <code>astype(int)</code> або <code>astype(float)</code>.</p>
 <p><code>pd.to_numeric(s, errors="coerce")</code> перетворює все, що вдається, а решту робить <code>NaN</code>. Так один кривий рядок не ламає всю колонку. Порахуй, скільки значень стало пропусками, і подивись на них: <code>s[nums.isna() &amp; s.notna()]</code>. Кома як десятковий розділювач (<code>"2,4"</code>) теж не розбирається.</p>
+<figure data-visual="numeric"></figure>
 <p>Суми на кшталт <code>"1 299,50 грн"</code> чистять методами <code>.str</code>: прибрати валюту і пробіли, замінити кому на крапку, потім <code>astype(float)</code>. Пастка: в експортах з Excel і банків розділювач тисяч часто <strong>нерозривний пробіл</strong> <code>\\xa0</code>. На екрані він виглядає як звичайний, і <code>.str.replace(" ", "")</code> його не бачить.</p>
 <p>Надійніше чистити регулярним виразом: <code>.str.replace(r"\\s", "", regex=True)</code> прибирає всі види пробілів, зокрема <code>\\xa0</code>, а <code>.str.replace(r"[^\\d,]", "", regex=True)</code> лишає тільки цифри й кому. Для звичайної заміни тексту став <code>regex=False</code>, щоб крапка чи дужка не стали спецсимволами.</p>
-<p>Відповіді «так/ні» спершу нормалізують (<code>.str.strip().str.lower()</code>), потім переводять у bool словником: <code>.map({"так": True, "ні": False})</code>. Значення, якого немає в словнику, стане <code>NaN</code>, тому після <code>map</code> перевір пропуски. <code>astype(bool)</code> напряму на рядках не підходить: будь-який непорожній рядок, і <code>"ні"</code> теж, стає <code>True</code>.</p>`,
+<figure data-visual="regex"></figure>
+<figure data-visual="clean"></figure>
+<p>Відповіді «так/ні» спершу нормалізують (<code>.str.strip().str.lower()</code>), потім переводять у bool словником: <code>.map({"так": True, "ні": False})</code>. Значення, якого немає в словнику, стане <code>NaN</code>, тому після <code>map</code> перевір пропуски. <code>astype(bool)</code> напряму на рядках не підходить: будь-який непорожній рядок, і <code>"ні"</code> теж, стає <code>True</code>.</p>
+<p>Щоб побачити, що насправді лежить у значенні, друкуй його через <code>repr(x)</code>: рядок показується з лапками й прихованими символами. <code>repr("12")</code> дає <code>"'12'"</code>, а число 12 друкується без лапок.</p>`,
+      visuals: {
+        numeric: {
+          kind: 'rows',
+          setup: 'import pandas as pd\ns = pd.Series(["12", "7.5", "н/д", "2,4"])\nnums = pd.to_numeric(s, errors="coerce")',
+          rows: [['s', 's'], ['pd.to_numeric(s, errors="coerce")', 'nums']],
+        },
+        regex: { kind: 'parts', code: 'r"[^\\d,]"', parts: [['r', 'рядок, у якому \\ це звичайний символ'], ['[', 'один символ з переліку'], ['^', 'навпаки: будь-який, крім переліку'], ['\\d', 'цифра від 0 до 9'], [',', 'кома'], [']', 'кінець переліку']] },
+        clean: {
+          kind: 'rows',
+          setup: 'import pandas as pd\ns = pd.Series(["1\\xa0299,50 грн", "80 грн", " 2 400,00грн"])\na = s.str.replace(r"[^\\d,]", "", regex=True)\nb = a.str.replace(",", ".", regex=False)',
+          rows: [['s', 's'], ['.str.replace(r"[^\\d,]", "", regex=True)', 'a'], ['.str.replace(",", ".", regex=False)', 'b'], ['.astype(float)', 'b.astype(float)']],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
@@ -536,10 +581,26 @@ for g, w in zip(got, want):
       id: 'l7-3',
       title: 'Текст, категорії, дублікати',
       theory: `<p>Одне місто, записане як <code>" Київ"</code>, <code>"київ"</code> і <code>"КИЇВ "</code>, для pandas три різні категорії, і групування розкидає дані по них. Текст нормалізують методами <code>.str</code>: <code>strip()</code> прибирає пробіли по краях, <code>lower()</code> переводить у нижній регістр, <code>title()</code> робить кожне слово з великої літери. Пастка для української: <code>title()</code> після апострофа теж ставить велику літеру (<code>"Кам'Янське"</code>), тоді краще <code>capitalize()</code>, що піднімає лише першу літеру рядка.</p>
+<figure data-visual="normalize"></figure>
 <p>Одруківки виправляють словником: <code>s.replace({"Хаків": "Харків", "Полтва": "Полтава"})</code> замінює значення, що збігаються цілком. Словник пишуть після нормалізації регістру й пробілів, тоді варіантів менше.</p>
 <p><strong>Контроль до і після</strong>: <code>value_counts()</code> перед очищенням показує всі варіанти написання, після нього кількість категорій має зменшитися, а загальна кількість рядків лишитися тією самою. <code>s.nunique()</code> дає кількість різних значень одним числом.</p>
 <p><strong>Дублікати</strong>: <code>df.duplicated()</code> позначає True рядок, що повністю повторює якийсь попередній; <code>.sum()</code> дає їхню кількість. <code>subset=["order_id"]</code> порівнює лише вказані колонки. <code>keep="first"</code> (типово) лишає перший екземпляр, <code>keep="last"</code> останній, <code>keep=False</code> позначає всі копії, зручно, щоб їх роздивитись.</p>
-<p><code>df.drop_duplicates(subset=[...], keep=...)</code> видаляє повтори. Якщо запис оновлювався, відсортуй за часом оновлення і лиши останній (<code>keep="last"</code>). Порядок важливий: спершу нормалізуй текст, потім шукай дублікати, інакше <code>" ivan@mail.ua"</code> і <code>"Ivan@mail.ua"</code> лишаться різними клієнтами. Після очищення <code>df["order_id"].is_unique</code> має бути <code>True</code>.</p>`,
+<p><code>df.drop_duplicates(subset=[...], keep=...)</code> видаляє повтори. Якщо запис оновлювався, відсортуй за часом оновлення і лиши останній (<code>keep="last"</code>). Порядок важливий: спершу нормалізуй текст, потім шукай дублікати, інакше <code>" ivan@mail.ua"</code> і <code>"Ivan@mail.ua"</code> лишаться різними клієнтами. Після очищення <code>df["order_id"].is_unique</code> має бути <code>True</code>.</p>
+<figure data-visual="duplicates"></figure>`,
+      visuals: {
+        normalize: {
+          kind: 'rows',
+          setup: 'import pandas as pd\ns = pd.Series([" Київ", "київ", "КИЇВ "])\na = s.str.strip()\nb = a.str.lower()',
+          rows: [['s', 's'], ['.str.strip()', 'a'], ['.str.lower()', 'b'], ['.str.capitalize()', 'b.str.capitalize()']],
+        },
+        duplicates: {
+          kind: 'frames',
+          paint: 'order_id',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"order_id": [1, 2, 2, 3, 1], "status": ["нове", "нове", "сплачено", "нове", "сплачено"]})',
+          from: ['df'],
+          ops: [{ code: 'df.drop_duplicates(subset=["order_id"])', keep: true }, { code: 'df.drop_duplicates(subset=["order_id"], keep="last")', keep: true }, { code: 'df.drop_duplicates(subset=["order_id"], keep=False)', keep: true }],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
@@ -815,10 +876,21 @@ expect(counts == {"samsung": 4, "xiaomi": 3, "apple": 3}, f"Очікувалос
       id: 'l7-4',
       title: 'Дати і викиди',
       theory: `<p><code>pd.to_datetime(s, format="%d.%m.%Y")</code> перетворює рядки на дати за явним шаблоном: <code>%d</code> день, <code>%m</code> місяць, <code>%Y</code> рік з чотирьох цифр, <code>%H:%M</code> години й хвилини. Явний формат однозначний і швидкий. Без нього pandas вгадує, і <code>"03.04.2026"</code> стає 4 березня; <code>dayfirst=True</code> каже читати першим день.</p>
+<figure data-visual="format"></figure>
 <p>Коли в колонці кілька форматів, <code>format="mixed"</code> розбирає кожне значення окремо, а <code>errors="coerce"</code> робить нерозпізнане (<code>"березень"</code>, порожній рядок, <code>"31.02.2026"</code>) значенням <code>NaT</code>. Пастка: <code>format="mixed", dayfirst=True</code> переставляє день і місяць і в датах <code>"2026-03-05"</code>. Якщо поруч є дати ISO, розбирай кожен формат своїм <code>to_datetime</code> з <code>errors="coerce"</code> і об'єднуй через <code>fillna</code>.</p>
 <p>З колонки дат <code>.dt</code> дістає частини: <code>.dt.year</code>, <code>.dt.month</code>, <code>.dt.day</code>. <code>.dt.to_period("M")</code> перетворює дату на місяць (<code>2026-03</code>), за ним зручно групувати: <code>df.groupby(df["date"].dt.to_period("M"))["amount"].sum()</code>.</p>
 <p><strong>Викиди</strong> шукають через міжквартильний розмах (IQR): <code>q1, q3 = s.quantile([0.25, 0.75])</code>, <code>iqr = q3 - q1</code>, межі <code>q1 - 1.5 * iqr</code> і <code>q3 + 1.5 * iqr</code>. Усе, що за межами, варто роздивитись: це може бути зайвий нуль, тестове замовлення або справжній великий клієнт.</p>
-<p>Далі рішення: видалити рядки (<code>s[(s &gt;= low) &amp; (s &lt;= high)]</code>) або обрізати значення до меж через <code>s.clip(low, high)</code>, тоді рядки лишаються, а викид не тягне середнє. Помилкові суми (зайвий нуль, тестовий чек) обрізають чи видаляють; справжні великі продажі в сумі виручки лишають як є, а межі IQR застосовують для середніх і графіків.</p>`,
+<p>Далі рішення: видалити рядки (<code>s[(s &gt;= low) &amp; (s &lt;= high)]</code>) або обрізати значення до меж через <code>s.clip(low, high)</code>, тоді рядки лишаються, а викид не тягне середнє. Помилкові суми (зайвий нуль, тестовий чек) обрізають чи видаляють; справжні великі продажі в сумі виручки лишають як є, а межі IQR застосовують для середніх і графіків.</p>
+<figure data-visual="clip"></figure>`,
+      visuals: {
+        format: { kind: 'parts', setup: 'import pandas as pd', code: 'pd.to_datetime("03.04.2026 18:30", format="%d.%m.%Y %H:%M")', parts: [['"03.04.2026 18:30"', 'текст, який розбирають'], ['%d', 'день: 03'], ['%m', 'місяць: 04'], ['%Y', 'рік: 2026'], ['%H', 'години: 18'], ['%M', 'хвилини: 30']], result: true },
+        clip: {
+          kind: 'rows',
+          setup: 'import pandas as pd\ns = pd.Series([90, 100, 110, 120, 130, 900])\nq1, q3 = s.quantile([0.25, 0.75])\niqr = q3 - q1\nlow, high = q1 - 1.5 * iqr, q3 + 1.5 * iqr',
+          rows: [['s', 's'], ['(s >= low) & (s <= high)', '(s >= low) & (s <= high)'], ['s[(s >= low) & (s <= high)]', '[v if low <= v <= high else GAP for v in s]'], ['s.clip(low, high)', 's.clip(low, high)']],
+          then: ['q1', 'q3', 'iqr', 'low', 'high'],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd

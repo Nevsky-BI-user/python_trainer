@@ -5,7 +5,10 @@ export function h(tag, attrs = {}, ...children) {
   for (const [key, value] of Object.entries(attrs || {})) {
     if (value === null || value === undefined || value === false) continue;
     if (key === 'class') el.className = value;
-    else if (key === 'html') el.innerHTML = value; // лише довірений контент з репозиторію
+    else if (key === 'html') {
+      el.innerHTML = value; // лише довірений контент з репозиторію
+      breakCode(el);
+    }
     else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2), value);
     else if (key === 'dataset') Object.assign(el.dataset, value);
     else if (value === true) el.setAttribute(key, '');
@@ -19,6 +22,14 @@ function append(el, children) {
   for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined || child === false) continue;
     el.appendChild(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+}
+
+/** Довгий код у тексті переноситься перед крапкою і після дужки чи коми, а не посеред імені. */
+function breakCode(root) {
+  for (const code of root.querySelectorAll('code')) {
+    if (code.childElementCount || code.textContent.length < 24 || code.closest('pre')) continue;
+    code.replaceChildren(...code.textContent.split(/(?=\.[A-Za-z_])|(?<=[([,])(?=\S)/).flatMap((part, i) => (i ? [document.createElement('wbr'), part] : [part])));
   }
 }
 
