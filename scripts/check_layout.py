@@ -41,7 +41,7 @@ SHOTS = ROOT / '.local' / 'layout'
 TOL = 1.0
 # Найбільший проміжок між текстом найдовшої назви і числом: проміжок сітки 10 px плюс запас на ch і округлення.
 SLACK = 24
-PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'head', 'help', 'chat', 'visuals', 'adaptive', 'mobile', 'canary', 'python')
+PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'head', 'help', 'chat', 'visuals', 'adaptive', 'mobile', 'canary', 'python', 'spark')
 WIDE = 1280  # від цієї ширини заголовок сторінки стоїть у шапці (main.js), а асистент поруч із текстом
 ADAPTIVE = (1100, 900, 768, 640)
 PY_TIMEOUT = 240_000
@@ -1754,6 +1754,46 @@ def start_preview(port):
     sys.exit('vite preview не відповів за 30 с')
 
 
+def check_spark(rep, browser, base, lesson, task, errors):
+    """Навчальний PySpark у воркері браузера: приклад по кроках, крок задачі на даних з файлу, команда поза тренажером."""
+    w = 1440
+    ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
+    try:
+        page = open_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
+        ex = page.locator('.example').first
+        ex.get_by_role('button', name='По кроках').click()
+        ex.locator('.steps').wait_for(timeout=PY_TIMEOUT)
+        page.wait_for_timeout(200)
+        page.evaluate("document.querySelector('.example').dataset.probe = 'steps'")
+        rep.add(f'{w} Spark: розбір прикладу, усі кроки', merged(probe(page, 'play', '[data-probe=steps]'), probe(page, 'needless'), probe(page, 'overflow')))
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.wait_for_timeout(200)
+        rep.add('390 Spark: розбір прикладу, усі кроки', merged(probe(page, 'play', '[data-probe=steps]'), probe(page, 'needless'), probe(page, 'overflow')))
+        page.set_viewport_size({'width': w, 'height': 900})
+        card = page.locator('.card.exercise').first
+        set_code(page, card, 'spark.range(3).rdd')
+        card.get_by_role('button', name='Запустити').click()
+        card.locator('.out-block.error').wait_for(timeout=PY_TIMEOUT)
+        rep.expect(f'{w} Spark: команда поза тренажером', [('помилка каже про це', 'UnsupportedInTrainer' in card.locator('.out-block.error').inner_text(), True)])
+        shot(page, f'{w}-spark-lesson')
+        page.close()
+
+        page = open_page(ctx, base, f'/task/{task["id"]}', errors)
+        page.goto(f'{base}#/task/{task["id"]}/s{task["steps"]}')
+        page.wait_for_function(f"document.querySelector('.step-host .badge')?.textContent === 'Крок {task['steps']} з {task['steps']}'")
+        card = page.locator('.step-host .card.exercise')
+        card.get_by_role('button', name="Розв'язок").click()
+        card.get_by_role('button', name='Вставити в редактор').click()
+        card.get_by_role('button', name='Перевірити').click()
+        card.locator('.verdict').wait_for(timeout=PY_TIMEOUT)
+        rep.expect(f'{w} Spark: еталон останнього кроку задачі {task["id"]}', [('вердикт', card.locator('.verdict').get_attribute('class'), 'verdict ok')])
+        rep.add(f'{w} Spark: вивід таблиці в картці', merged(probe(page, 'needless'), probe(page, 'overflow')))
+        shot(page, f'{w}-spark-task')
+        page.close()
+    finally:
+        ctx.close()
+
+
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1777,7 +1817,10 @@ def main():
     lesson = next(l for l in lessons if l['exercises'] >= 3 and l['examples'])
     image_lesson = next(l for l in lessons if l['images'])
     practice_lesson = max(lessons, key=lambda l: l['practice'])
-    task = next(t for t in data['levels'][-1]['tasks'] if t['steps'] >= 3)
+    # Задача з графіками: у PySpark їх немає, тому рівень p6 перевіряється окремо.
+    task = next(t for t in next(l for l in data['levels'] if l['id'] == 'p5')['tasks'] if t['steps'] >= 3)
+    spark_lesson = next(l for l in lessons if l['id'] == 'l10-1')
+    spark_task = next(l for l in data['levels'] if l['id'] == 'p6')['tasks'][0]
 
     if not args.no_build:
         build()
@@ -1837,6 +1880,9 @@ def main():
                 if want('python') and not args.no_python:
                     print('Справжній Python у браузері', flush=True)
                     check_python(rep, browser, base, data, lesson, task, image_lesson, errors)
+                if want('spark') and not args.no_python:
+                    print('PySpark у браузері', flush=True)
+                    check_spark(rep, browser, base, spark_lesson, spark_task, errors)
             finally:
                 browser.close()
     finally:

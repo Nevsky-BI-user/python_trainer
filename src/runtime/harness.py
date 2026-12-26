@@ -16,6 +16,7 @@ import io
 import json
 import linecache
 import os
+import re
 import sys
 import traceback
 import warnings
@@ -66,6 +67,38 @@ def _preload(sources):
         except ImportError:
             pass
     _configure_libraries()
+
+
+def _display(value):
+    """display() ноутбука Fabric: тут та сама таблиця текстом."""
+    if hasattr(value, "show"):
+        value.show(truncate=False)
+    else:
+        print(value)
+
+
+# Що вже лежить у теці Files лейкхауса, коли код пише на Spark: щоразу свіжа копія.
+LAKEHOUSE_FILES = {
+    "sales.csv": "order_id,city,amount\n1,Kyiv,300.5\n2,Lviv,120\n3,Kyiv,80\n",
+    "stock.csv": "sku,qty,price\nA1,12,340.5\nA2,0,95.0\nA3,7,1200.0\n",
+}
+
+
+def _lakehouse():
+    os.makedirs("Files", exist_ok=True)
+    for name, text in LAKEHOUSE_FILES.items():
+        with open(f"Files/{name}", "w", encoding="utf-8") as file:
+            file.write(text)
+
+
+def _namespace(sources):
+    """Змінні, які учень має з самого початку. spark, як у ноутбуці Fabric, готовий без імпорту."""
+    ns = {"__name__": "__main__", "input": _no_input}
+    if any(re.search(r"\b(pyspark|spark)\b", source) for source in sources):
+        from pyspark.sql.session import start
+        _lakehouse()
+        ns.update(spark=start(), display=_display)
+    return ns
 
 
 def _register_source(filename, code):
@@ -154,7 +187,7 @@ def run(payload):
         "truncated": False,
     }
 
-    ns = {"__name__": "__main__", "input": _no_input}
+    ns = _namespace([code, check or "", *prelude])
     _close_figures()
 
     for index, block in enumerate(prelude):

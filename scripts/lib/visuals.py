@@ -92,6 +92,10 @@ def rows(spec, ns):
     }
 
 
+def is_spark(value):
+    return type(value).__module__.startswith("pyspark")
+
+
 def table(spec, ns):
     return {"v": explain.picture(_value(spec["code"], ns))}
 
@@ -101,9 +105,12 @@ def frames(spec, ns):
 
     def paint(value, by):
         """Колір рядка за ключем: той самий ключ має той самий колір у кожній таблиці."""
-        if by is None or not hasattr(value, "index") or isinstance(value, (list, tuple)):
-            return None
         names = by if isinstance(by, list) else [by]
+        if is_spark(value) and hasattr(value, "columns") and by is not None and all(n in value.columns for n in names):
+            keys = [row[0] if len(names) == 1 else tuple(row) for row in value.select(*names).collect()]
+            return [None if k is None else known.setdefault(str(k), len(known)) for k in keys][: explain.MAX_ROWS]
+        if by is None or is_spark(value) or not hasattr(value, "index") or isinstance(value, (list, tuple)):
+            return None
         if by == "index":
             keys = list(value.index)
         elif hasattr(value, "columns") and all(n in value.columns for n in names):
@@ -122,14 +129,18 @@ def frames(spec, ns):
         op = {"code": op} if isinstance(op, str) else op
         scope = dict(ns)
         for name in list(scope):
-            if type(scope[name]).__name__ in ("DataFrame", "Series"):
+            if type(scope[name]).__name__ in ("DataFrame", "Series") and not is_spark(scope[name]):
                 scope[name] = scope[name].copy()
         done = {}
         if "mask" in op:
             mask = _value(op["mask"], scope)
-            done["mask"] = [explain.cell(bool(v)) for v in mask]
-            done["keep"] = [bool(v) for v in mask]
-            value = base[mask]
+            if is_spark(mask):  # колонка Spark це вираз: значення з'являються лише в таблиці
+                value = base.filter(mask)
+                done["mask"] = [row[0] for row in explain.picture(base.select(mask))["rows"]]
+            else:
+                value = base[mask]
+                done["mask"] = [explain.cell(bool(v)) for v in mask]
+            done["keep"] = [kind == "t" for kind, _ in done["mask"]]
         elif "show" in op:
             _run(op["code"], scope)
             value = _value(op["show"], scope)
@@ -218,7 +229,7 @@ KINDS = {f.__name__: f for f in (parts, cells, flow, chain, branch, trace, rows,
 
 def visual_json(text):
     spec = json.loads(text)
-    ns = {"GAP": GAP}
+    ns = {**harness._namespace([text]), "GAP": GAP}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         harness._configure_libraries()

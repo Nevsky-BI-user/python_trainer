@@ -1,14 +1,14 @@
 // Варіанти під час набору: що можна дописати в цьому місці коду. Бере лише те, що вже є в коді, у
 // даних задачі й у самому Python; з розв'язку вправи нічого не потрапляє. Коду не виконує.
 import { pythonLanguage } from '@codemirror/lang-python';
-import { bindings, createSignatures, enclosingFunction, keywordNames, moduleLabel, paramName, slice, stringValue, typeLabel } from './infer.js';
+import { bindings, createSignatures, enclosingFunction, givenNames, keywordNames, moduleLabel, paramName, slice, stringValue, typeLabel } from './infer.js';
 import { noteFor, noteKeys, paramNote } from './notes.js';
 
 const WORD = /[\p{L}_][\p{L}\p{N}_]*$/u;
 const LETTER = /[\p{L}\p{N}_]/u;
 const MAX = 60;
 
-const TYPE_NAME = { str: 'рядок', int: 'число', float: 'число', list: 'список', dict: 'словник', set: 'множина', tuple: 'кортеж', StringMethods: 'методи рядків', DatetimeProperties: 'частини дати', TimedeltaProperties: 'частини проміжку', PlotAccessor: 'графік', 'DataFrame.loc': 'вибір за назвою', 'Series.loc': 'вибір за назвою' };
+const TYPE_NAME = { str: 'рядок', int: 'число', float: 'число', list: 'список', dict: 'словник', set: 'множина', tuple: 'кортеж', StringMethods: 'методи рядків', DatetimeProperties: 'частини дати', TimedeltaProperties: 'частини проміжку', PlotAccessor: 'графік', 'DataFrame.loc': 'вибір за назвою', 'Series.loc': 'вибір за назвою', SparkSession: 'вхід у Spark', SparkFrame: 'таблиця Spark', Column: 'колонка Spark', GroupedData: 'групи рядків', WindowSpec: 'вікно', Row: 'рядок таблиці', DataFrameReader: 'читання даних', DataFrameWriter: 'запис таблиці', Catalog: 'перелік таблиць' };
 
 // Слова мови від трьох літер: «if», «in», «or» швидше набрати, ніж вибрати.
 const STATEMENTS = ['for', 'while', 'def', 'return', 'import', 'from', 'elif', 'else', 'try', 'except', 'finally', 'with', 'break', 'continue', 'pass', 'raise', 'class', 'assert', 'del'];
@@ -23,10 +23,16 @@ const ERRORS = ['ValueError', 'TypeError', 'KeyError', 'IndexError', 'ZeroDivisi
 /* Аргументи й методи, де рядок у лапках означає колонку або ключ. */
 const KEY_METHODS = new Set(['groupby', 'sort_values', 'drop_duplicates', 'set_index', 'nlargest', 'nsmallest', 'agg', 'get', 'pop', 'setdefault']);
 const KEY_ARGS = new Set(['by', 'on', 'left_on', 'right_on', 'subset', 'columns', 'index', 'values', 'x', 'y', 'id_vars', 'value_vars']);
+/* Те саме в PySpark: параметри, що приймають назву колонки. */
+const COLUMN_PARAMS = new Set(['cols', 'col', 'col1', 'col2', 'colName', 'existing', 'subset', 'pivot_col', 'on', 'str', 'string', 'date', 'start', 'end']);
+const COLUMN_LABELS = new Set(['df.', 'GroupedData.', 'F.', 'Window.', 'WindowSpec.']);
+const NOT_COLUMNS = new Set(['F.lit', 'F.expr']);
+/* Де код називає колонки Spark: звідси варіанти, коли таблиці не видно. */
+const NAMES_COLUMNS = new Set(['createDataFrame', 'col', 'select', 'groupBy', 'withColumn', 'withColumnRenamed', 'alias']);
 
 /** Модулі, які підключають під коротким іменем, і класи, які беруть із модуля. */
-const ALIASES = { pd: 'import pandas as pd', np: 'import numpy as np', plt: 'import matplotlib.pyplot as plt' };
-const FROM_MODULES = ['collections', 'datetime', 'functools', 'itertools', 'math', 'io'];
+const ALIASES = { pd: 'import pandas as pd', np: 'import numpy as np', plt: 'import matplotlib.pyplot as plt', F: 'from pyspark.sql import functions as F' };
+const FROM_MODULES = ['collections', 'datetime', 'functools', 'itertools', 'math', 'io', 'pyspark.sql.window', 'pyspark.sql.types'];
 
 /** Та сама клавіша в українській розкладці: «зкште» це print. */
 const LAYOUT = Object.fromEntries([...'йцукенгшщзфівапролдячсмитьы'].map((ch, i) => [ch, 'qwertyuiopasdfghjklzxcvbnms'[i]]));
@@ -42,9 +48,9 @@ const retype = (word) =>
 /** Наскільки ім'я підходить до набраного: 0 початок, 1 без регістру, 2 початок другого слова; -1 ні. */
 function fit(name, word) {
   if (name.startsWith(word)) return 0;
-  const [low, typed] = [name.toLowerCase(), word.toLowerCase()];
-  if (low.startsWith(typed)) return 1;
-  return typed.length > 1 && low.split(/[_\s]/).some((part) => part.startsWith(typed)) ? 2 : -1;
+  const typed = word.toLowerCase();
+  if (name.toLowerCase().startsWith(typed)) return 1;
+  return typed.length > 1 && name.split(/[_\s]|(?<=[a-z])(?=[A-Z])/).some((part) => part.toLowerCase().startsWith(typed)) ? 2 : -1;
 }
 
 /** Кількість правок між словами; перестановка сусідніх літер це одна правка. */
@@ -266,9 +272,10 @@ export function createNames(table, prelude = '') {
   function keysAt(node, source, pos) {
     const typed = /^(["'])([^"'\\\n]*)$/.exec(source.text.slice(node.from, pos));
     if (!typed || !/^(["'\n]|$)/.test(source.text.slice(pos, pos + 1))) return null;
-    const object = keyOwner(node, source);
-    if (!object) return null;
-    const names = keysOf(object, source, node);
+    const frame = columnOwner(node, source, pos);
+    const object = frame ? null : keyOwner(node, source);
+    if (!frame && !object) return null;
+    const names = frame ? columnsOf(frame, source, node) : keysOf(object, source, node);
     return pick(names.map((name) => byName('key', name)), typed[2], node.from + 1, true);
   }
 
@@ -286,6 +293,22 @@ export function createNames(table, prelude = '') {
     return (keyword ? KEY_ARGS.has(keyword) : KEY_METHODS.has(slice(callee.lastChild, source))) ? callee.firstChild : null;
   }
 
+  /** Назва колонки в PySpark: { table } це таблиця, чий метод викликають, або null, коли її не видно (F.col окремим рядком). */
+  function columnOwner(node, source, pos) {
+    const call = base.call(source.tree, pos);
+    if (!call || (node.parent !== null && !['ArgList', 'ArrayExpression'].includes(node.parent.name))) return null;
+    const [found] = base.at(source.text, source.tree, pos)?.variants ?? [];
+    if (!found || !COLUMN_LABELS.has(found.label) || NOT_COLUMNS.has(found.label + found.name) || !COLUMN_PARAMS.has(paramName(found.params[found.active] ?? ''))) return null;
+    for (let n = call.node; n; n = n.parent) {
+      if (n.name !== 'CallExpression' || n.firstChild.name !== 'MemberExpression') continue;
+      const table = base.valuesOf(n.firstChild.firstChild, source).find((v) => v.kind === 'type' && ['SparkFrame', 'GroupedData'].includes(v.name));
+      if (table) return { table };
+    }
+    return { table: null };
+  }
+
+  const columnsOf = ({ table: frame }, source, current) => frame?.columns ?? [...new Set(collectKeys(source, current).map((k) => k.key))];
+
   function keysOf(object, source, current) {
     const found = base.valuesOf(object, source).filter((v) => v.kind === 'type');
     const owner = found.find((v) => v.entries || v.columns);
@@ -293,7 +316,7 @@ export function createNames(table, prelude = '') {
     const name = slice(object, source).replace(/\.(loc|at)$/, '');
     const added = all.filter((k) => k.assigned && k.object === name).map((k) => k.key);
     if (owner) return [...new Set([...(owner.entries?.keys() ?? owner.columns), ...added])];
-    if (found.length && !found.some((v) => /^(dict|defaultdict|Counter|DataFrame|Series|.*GroupBy|.*\.loc)$/.test(v.name))) return [];
+    if (found.length && !found.some((v) => /^(dict|defaultdict|Counter|DataFrame|Series|.*GroupBy|.*\.loc|SparkFrame|Row)$/.test(v.name))) return [];
     return [...new Set([...added, ...all.map((k) => k.key)])];
   }
 
@@ -310,6 +333,8 @@ export function createNames(table, prelude = '') {
           const parent = outer.parent;
           if (node.parent.name === 'DictionaryExpression') {
             if (node.nextSibling?.name === ':') out.push({ key });
+          } else if (parent?.name === 'ArgList' && NAMES_COLUMNS.has(slice(parent.parent.firstChild.lastChild ?? parent.parent.firstChild, s))) {
+            out.push({ key });
           } else if (parent?.name === 'MemberExpression' && parent.firstChild.from !== outer.from) {
             out.push({ key, object: slice(parent.firstChild, s), assigned: parent.parent.name === 'AssignStatement' && parent.nextSibling?.name === 'AssignOp' });
           }
@@ -347,7 +372,7 @@ export function createNames(table, prelude = '') {
     const source = base.sourceOf(text, tree);
     if (/\bimport\s*\*/.test(`${source.outer?.text ?? ''}\n${text}`)) return [];
     const mine = [...bindings(source), ...(source.outer ? bindings(source.outer) : [])].map((b) => b.name);
-    const exists = new Set([...mine, ...Object.keys(builtins), ...Object.keys(table.modules.builtins.attrs), '__name__', '__file__', '__doc__', '_']);
+    const exists = new Set([...mine, ...givenNames(source), ...Object.keys(builtins), ...Object.keys(table.modules.builtins.attrs), '__name__', '__file__', '__doc__', '_']);
     const out = [];
     tree.iterate({
       enter({ node }) {
@@ -373,7 +398,7 @@ export function createNames(table, prelude = '') {
   }
 
   function nearest(name, mine) {
-    const known = [...mine, ...course, ...KEYWORDS];
+    const known = [...mine, ...course, ...KEYWORDS, 'spark'];
     const typed = CYRILLIC.test(name) ? retype(name) : name;
     if (known.includes(typed)) return typed;
     const limit = name.length < 3 ? 0 : name.length < 6 ? 1 : 2;

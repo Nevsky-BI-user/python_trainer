@@ -42,6 +42,11 @@ describe('підказки аргументів', () => {
     ['import pandas as pd\ndf = pd.DataFrame({})\ndf.groupby("a", as_index=False)["b"].sum().rename(columns=|', 'DataFrame.rename', 'columns'],
     ['import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nax.set_title(|', 'ax.set_title', 'label'],
     ['import matplotlib.pyplot as plt\nplt.plot([1], [2], color=|', 'plt.plot', 'color'],
+    ['from pyspark.sql import functions as F\ndf = spark.read.table("a")\ndf.withColumn("x", F.round("y", |', 'F.round', 'scale'],
+    ['df = spark.createDataFrame([(1, 2)], |', 'spark.createDataFrame', 'schema'],
+    ['df = spark.read.table("a")\ndf.filter(df.city == "Kyiv").groupBy("city").pivot(|', 'GroupedData.pivot', 'pivot_col'],
+    ['df = spark.read.table("a")\ndf.write.mode("append").saveAsTable(|', 'df.write.saveAsTable', 'name'],
+    ['from pyspark.sql.window import Window\nw = Window.partitionBy("a").orderBy(|', 'WindowSpec.orderBy', 'cols'],
     ['def total(price, tax=0.2):\n    return price\ntotal(10, |', 'total', 'tax'],
   ])('%s', (source, fn, active) => {
     expect(at(source)).toMatchObject({ fn, active });
@@ -115,7 +120,7 @@ describe('підказки для всього коду курсу', () => {
     };
     for (const { methods } of Object.values(table.types)) for (const [name, [variants]] of Object.entries(methods)) note(name, variants.flat());
     for (const [id, { functions }] of Object.entries(table.modules)) for (const [name, [variants]] of Object.entries(functions)) note(`${id}:${name}`, variants.flat());
-    const MODULES = { '': 'builtins', 'np.': 'numpy', 'pd.': 'pandas', 'plt.': 'matplotlib.pyplot' };
+    const MODULES = { '': 'builtins', 'np.': 'numpy', 'pd.': 'pandas', 'plt.': 'matplotlib.pyplot', 'F.': 'pyspark.sql.functions' };
 
     const wrong = new Set();
     for (const v of calls.flatMap((c) => c.variants)) {

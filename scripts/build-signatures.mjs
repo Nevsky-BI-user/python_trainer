@@ -3,10 +3,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadPyodide } from 'pyodide';
-import { ROOT } from './lib/node-runtime.mjs';
+import { installSpark } from '../src/runtime/spark.js';
+import { ROOT, sparkFiles } from './lib/node-runtime.mjs';
 
 const py = await loadPyodide({ packageCacheDir: path.join(ROOT, '.pyodide-cache') });
 await py.loadPackage(['numpy', 'pandas', 'matplotlib'], { messageCallback() {} });
+installSpark(py, await sparkFiles());
+py.runPython('import sys\nsys.path.insert(0, "/home/pyodide/trainer")');
 py.runPython(await readFile(path.join(ROOT, 'scripts', 'lib', 'signatures.py'), 'utf8'));
 const table = { pyodide: py.version, ...JSON.parse(py.runPython('build()')) };
 const file = path.join(ROOT, 'src', 'signatures', 'table.json');
