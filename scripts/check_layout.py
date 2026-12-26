@@ -873,6 +873,118 @@ def signature_line(page, code, name, active):
     return {'checks': 8, 'problems': problems}
 
 
+SUGGEST = """([names, kinds]) => {
+  const out = [], card = document.querySelector('[data-probe=card]');
+  const list = document.querySelector('.suggest > ul');
+  if (!list) return ['списку варіантів немає'];
+  const R = (el) => el.getBoundingClientRect(), rows = [...list.children];
+  const got = rows.map((r) => r.querySelector('.cm-completionLabel').textContent);
+  if (names.some((n, i) => got[i] !== n)) out.push(`варіанти ${got.slice(0, names.length + 1)}, очікувано ${names}`);
+  const box = R(list), caret = R(card.querySelector('.cm-cursor-primary')), page = R(document.querySelector('.main'));
+  const dock = card.querySelector('.sig-dock:not([hidden])'), above = list.parentElement.classList.contains('cm-tooltip-above');
+  const under = dock && !above && R(dock).top - caret.bottom < 24 ? R(dock).bottom : caret.bottom;
+  const gap = above ? caret.top - box.bottom : box.top - under;
+  if (gap < -1 || gap > 10) out.push(`список за ${gap}px від рядка, який пишуть`);
+  if (box.left < page.left || box.right > page.right || box.bottom > innerHeight || box.top < R(document.querySelector('.topbar')).bottom) out.push('список виходить за сторінку');
+  for (const part of ['.suggest-sign', '.cm-completionLabel', '.cm-completionDetail']) {
+    const left = rows.map((r) => r.querySelector(part)).filter(Boolean).map((el) => R(el).left);
+    if (Math.max(...left) - Math.min(...left) > 1) out.push(`${part}: лівий край гуляє, ${Math.min(...left)}..${Math.max(...left)}`);
+  }
+  const height = rows.map((r) => R(r).height);
+  if (Math.max(...height) - Math.min(...height) > 1) out.push(`рядки різної висоти: ${height}`);
+  for (const r of rows) {
+    const name = r.querySelector('.cm-completionLabel');
+    if (name.scrollWidth > name.clientWidth + 1) out.push(`назву обрізано: ${name.textContent}`);
+  }
+  const color = (kind) => { const el = list.querySelector(`.is-${kind} .cm-completionLabel`); return el && getComputedStyle(el).color; };
+  const colors = kinds.map(color);
+  if (colors.includes(null) || new Set(colors).size !== kinds.length) out.push(`кольори видів ${kinds}: ${colors}`);
+  const call = card.querySelector('.tok-call');
+  if (call && kinds.includes('function') && getComputedStyle(call).color !== color('function')) out.push('функція в коді й у списку різного кольору');
+  return out;
+}"""
+
+PD = 'import pandas as pd\ndf = pd.DataFrame({"shop": ["a"], "sales": [1]})\n'
+
+
+def typed(page, code, wait=120):
+    """Набір коду: усе одразу, останній знак з клавіатури."""
+    page.keyboard.press('Escape')
+    set_code(page, page.locator('[data-probe=card]'), code[:-1])
+    page.keyboard.type(code[-1])
+    page.wait_for_timeout(wait)
+
+
+def suggestion(page, code, names, kinds=()):
+    typed(page, code)
+    return {'checks': 9, 'problems': page.evaluate(SUGGEST, [list(names), list(kinds)])}
+
+
+def suggest_keys(page):
+    """Клавіші списку: (опис, на екрані, очікувано)."""
+    lines = lambda: page.evaluate("[...document.querySelectorAll('[data-probe=card] .cm-line')].map((l) => l.textContent).join('|')")
+    shown = lambda: page.locator('.suggest').count()
+    press = lambda *keys: [page.keyboard.press(k) for k in keys] and page.wait_for_timeout(60)
+    out = []
+    typed(page, 'price = 1\npri')
+    press('Tab')
+    out += [('Tab вставляє перший варіант', lines(), 'price = 1|price'), ('після вставки списку немає', shown(), 0)]
+    press('Tab')
+    out.append(('Tab після готового слова рядка не зсуває', lines(), 'price = 1|price'))
+    typed(page, 'price = 1\npri')
+    press('Enter')
+    out += [('Enter без вибору: новий рядок', lines(), 'price = 1|pri|'), ('після Enter списку немає', shown(), 0)]
+    typed(page, 'price = 1\npri')
+    press('ArrowDown', 'Enter')
+    out.append(('вибрано стрілкою: Enter вставляє', lines(), 'price = 1|print'))
+    typed(page, 'price = 1\npri')
+    press('Escape')
+    out += [('Esc ховає список', shown(), 0), ('Esc лишає код', lines(), 'price = 1|pri')]
+    press('Home', 'Tab')
+    out.append(('Tab на початку рядка: відступ', lines(), 'price = 1|    pri'))
+    typed(page, 'x = 1\nprint(')
+    press('Control+Space')
+    out.append(('Ctrl+Space на порожньому місці відкриває', shown(), 1))
+    page.keyboard.press('Escape')
+    typed(page, 'nums = [1]\nnums.')
+    page.locator('.suggest li').nth(1).click()
+    page.wait_for_timeout(60)
+    out.append(('клік вставляє', lines(), 'nums = [1]|nums.extend'))
+    return out
+
+
+def name_marks(page):
+    """Підкреслене невідоме ім'я з порадою і всі місця змінної під курсором."""
+    marks = lambda cls: page.evaluate("(c) => [...document.querySelectorAll(`[data-probe=card] .${c}`)].map((e) => e.textContent)", cls)
+    dock = page.locator('[data-probe=card] .sig-dock')
+    typed(page, 'total = 5\nprint(totl)', 700)
+    out = [('невідоме імʼя підкреслено', marks('cm-unknown-name'), ['totl']), ('порада в рядку підказки', dock.inner_text().split('\n'), ['totl', 'Такого імені немає. Може, total?'])]
+    typed(page, 'total = 5\nprint(total)', 700)
+    out.append(('виправлено: позначки немає', marks('cm-unknown-name'), []))
+    page.keyboard.press('ArrowLeft')
+    page.wait_for_timeout(60)
+    out.append(('усі місця змінної', marks('cm-same-name'), ['total', 'total']))
+    typed(page, 'revenue', 700)
+    out.append(('імʼя, яке ще пишуть, не помилка', marks('cm-unknown-name'), []))
+    return out
+
+
+def check_suggest(rep, page, w):
+    names = 'price = 1\ndef priority(x):\n    return x\n\n'
+    for what, code, options, kinds in (
+        ('імена', f'{names}print(1)\npri', ['priority', 'price', 'print'], ['function', 'variable']),
+        ('слова мови', 'fin = 1\nf', ['fin'], ['variable', 'function', 'keyword']),
+        ('аргументи', 'nums = [3, 1]\na = 1\nb = 2\nprint(nums)\nsorted(nums, re', ['reverse='], ['argument', 'function']),
+        ('колонки', f'{PD}df["s', ['shop', 'sales'], ['key']),
+        ('методи', 'nums = [3, 1]\nnums.', ['append', 'extend'], ['function']),
+    ):
+        rep.add(f'{w} варіанти: {what}', suggestion(page, code, options, kinds))
+        if what == 'імена':
+            shot_view(page, f'{w}-help-suggest')
+    rep.expect(f'{w} варіанти: клавіші', suggest_keys(page))
+    rep.expect(f'{w} позначки на іменах', name_marks(page))
+
+
 CHAT = """(wide) => {
   const R = (s) => document.querySelector(s).getBoundingClientRect(), out = [];
   const chat = R('.chat'), page = R('.main > .page'), top = R('.topbar'), right = document.documentElement.clientWidth;
@@ -1196,6 +1308,67 @@ def check_sandbox_talk(rep, browser, base, w, lesson, errors):
         ctx.close()
 
 
+def check_reload(rep, browser, base, lesson, errors):
+    """Сервер віддав нову збірку: програма перезавантажується сама, сторінка, код і місце ті самі."""
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce', locale='uk-UA')
+    try:
+        page, _ = open_help_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
+        page.wait_for_timeout(300)
+        typed(page, 'saved = 1')
+        page.evaluate('window.__old = true')
+        state = lambda: page.evaluate("[location.hash, Math.round(scrollY), document.querySelector('.card.exercise .cm-line').textContent]")
+        before, html = state(), urllib.request.urlopen(base).read().decode('utf-8')
+        old = lambda: page.evaluate('window.__old === true')
+        page.wait_for_timeout(3500)
+        same = old()
+        page.route(base, lambda r: r.fulfill(body=html + '<!-- нова збірка -->', content_type='text/html'))
+        page.keyboard.press('Shift')
+        page.wait_for_timeout(1500)
+        typing = old()
+        page.wait_for_function('window.__old !== true', timeout=9000)
+        page.wait_for_selector('.card.exercise .cm-line')
+        page.wait_for_timeout(400)
+        after = state()
+        rep.expect('нова збірка: програма оновлюється сама', [
+            ('збірка та сама: без перезавантаження', same, True),
+            ('щойно друкували: чекає', typing, True),
+            ('сторінка', after[0], before[0]),
+            ('код учня', after[2], before[2]),
+            ('місце на сторінці', abs(after[1] - before[1]) <= 2, True),
+        ])
+        page.close()
+    finally:
+        ctx.close()
+
+
+def check_edges(rep, browser, base, lesson, errors):
+    """Сторінку тягнуть пальцем за край: шапка і низ меню на місці, порожнечі не видно (пружна прокрутка Edge)."""
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, has_touch=True, reduced_motion='reduce', locale='uk-UA')
+    try:
+        page = open_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
+        touch = ctx.new_cdp_session(page)
+        send = lambda kind, *at: touch.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y} for x, y in at]})
+        # Логотип угорі й підпис прогресу внизу: зсув сторінки змінює обидва знімки.
+        marks = lambda: [page.screenshot(clip={'x': 0, 'y': y, 'width': 280, 'height': 50}) for y in (0, 850)]
+        moved = []
+        for edge, top, way in (('верхній', 0, 1), ('нижній', 'document.documentElement.scrollHeight', -1)):
+            page.evaluate(f'window.scrollTo(0, {top})')
+            page.wait_for_timeout(100)
+            before = marks()
+            send('touchStart', (700, 450))
+            for step in range(1, 16):
+                send('touchMove', (700, 450 + way * step * 20))
+                page.wait_for_timeout(16)
+            page.wait_for_timeout(60)
+            moved.append((f'{edge} край: інтерфейс на місці', marks() == before, True))
+            send('touchEnd')
+            page.wait_for_timeout(200)
+        rep.expect('Прокрутка за край сторінки', moved)
+        page.close()
+    finally:
+        ctx.close()
+
+
 def check_online(rep, browser, lesson, errors):
     """Не на цьому компʼютері (GitHub Pages) сервера з ключем немає: ні кнопок, ні панелі."""
     ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce', locale='uk-UA')
@@ -1257,6 +1430,7 @@ def check_help(rep, browser, base, w, lesson, errors, height=900):
         page.wait_for_timeout(80)
         gone.append(('редактор без фокуса: немає', dock.is_visible(), False))
         rep.expect(f'{w} підказка аргументів: коли видно', gone)
+        check_suggest(rep, page, w)
 
         call = page.locator('.example .code-static span[data-at]', has_text=re.compile(r'^(print|type|len)$')).first
         call.hover()
@@ -1374,6 +1548,7 @@ def check_canaries(rep, browser, base, lesson, task, practice_lesson):
             rep.add(f'{w} канарка: {name}', {'checks': 1, 'problems': [] if fired else ['перевірка не помітила навмисного дефекту']})
             page.close()
 
+        ctx.add_init_script('localStorage.clear()')  # код попередньої канарки не має лишатись у вправі
         fake_assistant(ctx, [])
         chat = lambda p: (mouse_click(p, '#chat-btn'), assistant_panel(p, w))[1]
         helpers = [
@@ -1381,6 +1556,10 @@ def check_canaries(rep, browser, base, lesson, task, practice_lesson):
             ('підказка закриває рядок', '.sig-dock { height: 125px }', lambda p: signature_line(p, 'print(', 'print', 'args')),
             ('підказка зсуває кнопки', '.sig-dock { position: static }', lambda p: signature_line(p, 'print(', 'print', 'args')),
             ('пояснення обрізано', '.sig-dock > .sig-note { max-width: 60px }', lambda p: signature_line(p, 'print(', 'print', 'args')),
+            ('список далеко від рядка', '.suggest { margin-top: 30px }', lambda p: suggestion(p, 'price = 1\npri', ['price'])),
+            ('пояснення варіантів не в колонці', '.suggest li:nth-child(2) .cm-completionDetail { margin-left: 22px !important }', lambda p: suggestion(p, 'price = 1\npri', ['price'])),
+            ('види імен одного кольору', '.suggest li { --kind: red !important }', lambda p: suggestion(p, 'price = 1\npri', ['price'], ['variable', 'function'])),
+            ('список закриває рядок аргументів', '.suggest { padding-top: 3px !important }', lambda p: suggestion(p, 'a = [1]\nb = 1\nc = 1\nd = 1\nsorted(a, re', ['reverse='])),
             ('виділено не той аргумент', '', lambda p: signature_line(p, 'print(1, sep=', 'print', 'args')),
             ('заголовок не на лінії тексту', '.topbar-slot { margin-left: 16px }', lambda p: heads(p, w, [lesson_route])),
             ('назву в шапці обрізано', '.topbar-slot .page-title { max-width: 60px }', lambda p: heads(p, w, [lesson_route])),
@@ -1609,7 +1788,8 @@ def main():
     try:
         with sync_playwright() as pw:
             # Без --hide-scrollbars смуги прокрутки такі, як у звичайному вікні: зайву видно в розкладці.
-            browser = pw.chromium.launch(headless=True, args=['--mute-audio'], ignore_default_args=['--hide-scrollbars'])
+            # ElasticOverscroll: край сторінки пружинить, як в Edge, де відкривається тренажер.
+            browser = pw.chromium.launch(headless=True, args=['--mute-audio', '--enable-features=ElasticOverscroll'], ignore_default_args=['--hide-scrollbars'])
             try:
                 for w in widths:
                     print(f'Ширина {w}', flush=True)
@@ -1632,6 +1812,9 @@ def main():
                         check_help(rep, browser, base, w, lesson, errors)
                     if want('visuals'):
                         check_visuals(rep, browser, base, w, lessons, errors)
+                if want('lesson'):
+                    check_edges(rep, browser, base, lesson, errors)
+                    check_reload(rep, browser, base, lesson, errors)
                 if want('head'):
                     print('Заголовки', flush=True)
                     check_head(rep, browser, base, data, errors)

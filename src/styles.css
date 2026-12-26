@@ -49,6 +49,7 @@
   --code-fg: #1b2230;
   --code-gutter: #f4f2ea;
   --code-active: rgba(36, 86, 214, 0.05);
+  --code-same: rgba(48, 104, 232, 0.11);
   --code-selection: rgba(36, 86, 214, 0.18);
   --code-bracket: rgba(255, 216, 77, 0.55);
   --code-inline: rgba(36, 86, 214, 0.08);
@@ -110,6 +111,7 @@
     --code-fg: #e3e1da;
     --code-gutter: #161b23;
     --code-active: rgba(126, 164, 255, 0.06);
+    --code-same: rgba(126, 164, 255, 0.16);
     --code-selection: rgba(126, 164, 255, 0.25);
     --code-bracket: rgba(217, 181, 58, 0.35);
     --code-inline: rgba(126, 164, 255, 0.12);
@@ -161,6 +163,7 @@
   --code-fg: #e3e1da;
   --code-gutter: #161b23;
   --code-active: rgba(126, 164, 255, 0.06);
+  --code-same: rgba(126, 164, 255, 0.16);
   --code-selection: rgba(126, 164, 255, 0.25);
   --code-bracket: rgba(217, 181, 58, 0.35);
   --code-inline: rgba(126, 164, 255, 0.12);
@@ -189,6 +192,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: calc(var(--topbar-h) + 16px);
+  /* Edge на краю сторінки відтягує весь інтерфейс разом із шапкою. Лише по вертикалі: жест «назад» лишається. */
+  overscroll-behavior-y: none;
 }
 
 body {
@@ -1092,10 +1097,12 @@ img {
 }
 
 .tok-definition {
-  color: var(--tk-def);
+  color: var(--tk-prop);
   font-weight: 600;
 }
 
+/* Виклики й методи одного кольору: той самий колір має функція у списку варіантів. */
+.tok-call,
 .tok-propertyName {
   color: var(--tk-prop);
 }
@@ -1345,6 +1352,144 @@ img {
   border-radius: 8px;
 }
 
+/* ---------- Варіанти під час набору ---------- */
+
+/* Рамка на списку, а не на обгортці: верхнє поле обгортки лишає видимим рядок аргументів. */
+body .cm-tooltip.cm-tooltip-autocomplete.suggest {
+  z-index: 29;
+  padding-top: calc(var(--gap, 0px) + 3px);
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+body .cm-tooltip.cm-tooltip-autocomplete.suggest.cm-tooltip-above {
+  padding: 0 0 3px;
+}
+
+body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul {
+  --row: 26px;
+  display: grid;
+  grid-template-columns: 30px fit-content(26ch) minmax(0, 1fr) auto;
+  grid-auto-rows: var(--row);
+  align-content: start;
+  min-width: 0;
+  max-width: min(520px, calc(100vw - 16px));
+  max-height: calc(var(--row) * 7 + 10px);
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-l);
+  font: 400 13px/1 var(--font-mono);
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+
+body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 0 8px 0 0;
+  border-radius: 5px;
+  color: var(--ink);
+}
+
+body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li:hover {
+  background: var(--code-active);
+}
+
+body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.suggest .suggest-sign {
+  color: var(--kind);
+  font-weight: 600;
+  text-align: center;
+}
+
+.suggest .cm-completionLabel {
+  overflow: hidden;
+  color: var(--kind);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+
+.suggest .cm-completionMatchedText {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.suggest .cm-completionDetail {
+  margin-left: 16px;
+  overflow: hidden;
+  color: var(--muted);
+  font: 400 12.5px/1.4 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggest .is-variable {
+  --kind: var(--tk-def);
+}
+
+.suggest .is-function {
+  --kind: var(--tk-prop);
+}
+
+.suggest .is-keyword {
+  --kind: var(--tk-keyword);
+}
+
+.suggest .is-module {
+  --kind: var(--tk-class);
+}
+
+.suggest .is-argument {
+  --kind: var(--tk-number);
+}
+
+.suggest .is-key {
+  --kind: var(--tk-string);
+}
+
+@media (hover: hover) {
+  .suggest li[aria-selected]::after {
+    grid-column: 4;
+    margin-left: 12px;
+    padding: 2px 5px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--muted);
+    font: 500 10.5px/1 var(--font-body);
+    content: 'Tab';
+  }
+}
+
+@media (pointer: coarse) {
+  body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul {
+    --row: 38px;
+    max-height: calc(var(--row) * 5 + 10px);
+  }
+}
+
+/* ---------- Позначки на іменах ---------- */
+
+.cm-same-name {
+  border-radius: 3px;
+  background: var(--code-same);
+}
+
+.cm-unknown-name {
+  text-decoration: underline wavy var(--err) 1px;
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
+}
+
 /* ---------- Підказка аргументів ---------- */
 
 /* Рядок підказки лежить на нижньому полі редактора, тому поява його нічого не зсуває. */
@@ -1416,6 +1561,11 @@ img {
 
 .sig-name {
   color: var(--ink);
+  font-weight: 600;
+}
+
+.sig-wrong {
+  color: var(--err);
   font-weight: 600;
 }
 

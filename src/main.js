@@ -11,6 +11,7 @@ import { createRunner } from './runtime/client.js';
 import { createAssistant } from './ui/assistant.js';
 import { h, visit } from './ui/dom.js';
 import { icon } from './ui/icons.js';
+import { reloadOnUpdate } from './ui/reload.js';
 import { parseHash } from './ui/router.js';
 import { createSidebar } from './ui/sidebar.js';
 import { homeView } from './ui/views/home.js';
@@ -203,3 +204,4 @@ document.addEventListener('keydown', (e) => {
 });
 
 route();
+reloadOnUpdate();

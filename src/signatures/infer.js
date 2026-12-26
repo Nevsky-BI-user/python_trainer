@@ -5,6 +5,8 @@ import { pythonLanguage } from '@codemirror/lang-python';
 
 const MODULE_LABEL = { builtins: '', datetime: '', collections: '', io: '', numpy: 'np.', 'numpy.random': 'np.random.', pandas: 'pd.', 'matplotlib.pyplot': 'plt.' };
 const TYPE_LABEL = { StringMethods: 'Series.str', DatetimeProperties: 'Series.dt', TimedeltaProperties: 'Series.dt', PlotAccessor: 'df.plot', Generator: 'rng', Axes: 'ax', Figure: 'fig', SeriesRolling: 'Rolling', SeriesExpanding: 'Expanding', SeriesResampler: 'Resampler' };
+export const typeLabel = (name) => `${TYPE_LABEL[name] ?? name}.`;
+export const moduleLabel = (name) => MODULE_LABEL[name] ?? `${name}.`;
 const LITERALS = {
   String: 'str', FormatString: 'str', ContinuedString: 'str', Number: 'float', ArrayExpression: 'list', ArrayComprehensionExpression: 'list',
   DictionaryExpression: 'dict', DictionaryComprehensionExpression: 'dict', SetExpression: 'set', SetComprehensionExpression: 'set', TupleExpression: 'tuple',
@@ -18,10 +20,13 @@ const COMMON = {
   matplotlib: ['Axes', 'Figure'],
 };
 const VECTORS = ['DataFrame', 'Series', 'ndarray', 'Index', 'DatetimeIndex'];
+// Після цих методів у таблиці ті самі колонки.
+const SAME_COLUMNS = new Set(['copy', 'head', 'tail', 'sample', 'query', 'sort_values', 'sort_index', 'dropna', 'fillna', 'drop_duplicates', 'reset_index', 'nlargest', 'nsmallest', 'groupby', 'assign']);
 const MAX_VARIANTS = 3;
 const MAX_DEPTH = 40;
 
 // Значення виразу: { kind: 'type' | 'class' | 'module' | 'function' | 'def' | 'tuple', ... }
+// Словник, записаний у коді, несе entries (ключ -> вузол значення), таблиця з відомими колонками columns.
 const type = (name, of) => ({ kind: 'type', name, of });
 const isScalar = (node) => ['String', 'Number', 'UnaryExpression'].includes(node?.name);
 const isType = (v, ...names) => v.kind === 'type' && names.includes(v.name);
@@ -65,24 +70,32 @@ export function createSignatures(table, prelude = '') {
   }
 
   function callable(value) {
-    if (value.kind === 'function' || value.kind === 'class') return value.entry[0].map((params) => ({ label: value.label, name: value.name, params }));
+    if (value.kind === 'function' || value.kind === 'class') return value.entry[0].map((params) => ({ label: value.label, name: value.name, ...byPlace(params) }));
     if (value.kind === 'def') return [{ label: '', name: value.name, params: value.params }];
     const entry = value.kind === 'type' && table.types[value.name]?.methods.__call__;
-    return entry ? entry[0].map((params) => ({ label: 'df.', name: 'plot', params })) : [];
+    return entry ? entry[0].map((params) => ({ label: 'df.', name: 'plot', ...byPlace(params) })) : [];
+  }
+
+  /** «/» у сигнатурі це не параметр, а межа: перші placeOnly параметрів імені не приймають. */
+  function byPlace(params) {
+    return { params: params.filter((p) => p !== '/'), placeOnly: Math.max(0, params.indexOf('/')) };
   }
 
   /** Тип невідомий (параметр функції, елемент циклу): типи імпортованих бібліотек, що мають такий метод. */
   function byMethodName(name, source) {
-    const used = `${source.outer?.text ?? ''}\n${source.text}`;
-    return Object.entries(COMMON)
-      .filter(([module]) => module === 'builtins' || used.includes(module))
-      .flatMap(([, owners]) => owners.flatMap((owner) => method(owner, name)))
+    return commonOwners(source)
+      .flatMap((owner) => method(owner, name))
       .flatMap(callable);
+  }
+
+  function commonOwners(source) {
+    const used = `${source.outer?.text ?? ''}\n${source.text}`;
+    return Object.entries(COMMON).flatMap(([module, owners]) => (module === 'builtins' || used.includes(module) ? owners : []));
   }
 
   function method(owner, name) {
     const entry = Object.hasOwn(table.types[owner].methods, name) && table.types[owner].methods[name];
-    return entry ? [{ kind: 'function', label: `${TYPE_LABEL[owner] ?? owner}.`, name, entry }] : [];
+    return entry ? [{ kind: 'function', label: typeLabel(owner), name, entry }] : [];
   }
 
   /* ---------- Значення виразу ---------- */
@@ -94,6 +107,7 @@ export function createSignatures(table, prelude = '') {
     if (node.name === 'TupleExpression') return [{ kind: 'tuple', items: children(node).map(next) }];
     if (node.name === 'ArrayExpression') return [type('list', next(children(node)[0]))];
     if (node.name === 'LambdaExpression') return [{ kind: 'def', name: 'lambda', params: paramList(node.getChild('ParamList'), source) }];
+    if (node.name === 'DictionaryExpression') return [{ ...type('dict'), entries: dictEntries(node, source) }];
     if (LITERALS[node.name]) return [type(LITERALS[node.name])];
     if (node.name === 'ParenthesizedExpression') return next(children(node)[0]);
     if (node.name === 'ConditionalExpression') return next(node.firstChild);
@@ -102,11 +116,13 @@ export function createSignatures(table, prelude = '') {
     if (node.name === 'CallExpression') {
       // groupby(..., as_index=False): підсумок однієї колонки лишається таблицею.
       const flat = /\bas_index\s*=\s*False\b/.test(slice(node.lastChild, source));
-      return next(node.firstChild).flatMap(result).map((v) => (flat ? { ...v, flat } : v));
+      return next(node.firstChild)
+        .flatMap((f) => result(f).map((v) => ({ ...v, columns: columnsAfter(f, node.lastChild, source, next) })))
+        .map((v) => (flat ? { ...v, flat } : v));
     }
     if (node.name !== 'MemberExpression') return [];
     const object = next(node.firstChild);
-    return node.lastChild.name === 'PropertyName' ? object.flatMap((v) => member(v, slice(node.lastChild, source))) : object.flatMap((v) => item(v, node, next));
+    return node.lastChild.name === 'PropertyName' ? object.flatMap((v) => member(v, slice(node.lastChild, source))) : object.flatMap((v) => item(v, node, next, source, depth));
   }
 
   function binary(left, right) {
@@ -123,6 +139,17 @@ export function createSignatures(table, prelude = '') {
     return value.entry[1].map((name) => type(value.flat && name === 'Series' ? 'DataFrame' : name));
   }
 
+  /** Колонки таблиці після виклику, коли їх видно з коду; undefined: невідомі. */
+  function columnsAfter(callee, args, source, next) {
+    if (callee.kind === 'class' && callee.name === 'DataFrame') {
+      const [data] = next(children(args)[0]);
+      const entries = data?.entries ?? data?.of?.[0]?.entries;
+      return entries && [...entries.keys()];
+    }
+    if (!callee.columns || !SAME_COLUMNS.has(callee.name)) return undefined;
+    return callee.name === 'assign' ? [...callee.columns, ...keywordNames(args, source)] : callee.columns;
+  }
+
   function member(value, name) {
     if (value.kind === 'module') {
       const inner = `${value.name}.${name}`;
@@ -131,24 +158,30 @@ export function createSignatures(table, prelude = '') {
     if (value.kind === 'class') return method(value.name, name);
     if (value.kind !== 'type' || !table.types[value.name]) return [];
     const { attrs } = table.types[value.name];
-    if (Object.hasOwn(attrs, name)) return attrs[name].map(type);
-    const found = method(value.name, name).map((f) => ({ ...f, flat: value.flat }));
+    if (Object.hasOwn(attrs, name)) return attrs[name].map((n) => ({ ...type(n), columns: value.columns }));
+    const found = method(value.name, name).map((f) => ({ ...f, flat: value.flat, columns: value.columns }));
     if (found.length) return found;
     if (value.name === 'DataFrame') return [type('Series')]; // df.price
     return value.name === 'DataFrameGroupBy' ? [type('SeriesGroupBy')] : [];
   }
 
   function fromModule(module, name) {
-    const entry = Object.hasOwn(table.modules[module].functions, name) && table.modules[module].functions[name];
+    const { functions, attrs } = table.modules[module];
+    if (Object.hasOwn(attrs, name)) return attrs[name].map((n) => type(n));
+    const entry = Object.hasOwn(functions, name) && functions[name];
     if (!entry) return [];
-    return [{ kind: table.types[name] ? 'class' : 'function', label: MODULE_LABEL[module] ?? `${module}.`, name, entry }];
+    return [{ kind: table.types[name] ? 'class' : 'function', label: moduleLabel(module), name, entry }];
   }
 
   /** Значення виразу з квадратними дужками: df['a'], df[['a', 'b']], df[mask], df.loc[mask, 'a']. */
-  function item(value, node, next) {
+  function item(value, node, next, source, depth) {
     if (value.kind === 'tuple') return value.items.flat();
     if (value.kind !== 'type') return [];
     const index = children(node).slice(1);
+    if (value.entries) {
+      const entry = index[0]?.name === 'String' && value.entries.get(stringValue(slice(index[0], source)));
+      return entry ? values(entry.node, entry.source, depth + 1) : [];
+    }
     const isList = (n) => n?.name === 'ArrayExpression';
     if (value.name === 'DataFrame' || value.name === 'DataFrameGroupBy') {
       const column = { ...type(value.name === 'DataFrame' ? 'Series' : 'SeriesGroupBy'), flat: value.flat };
@@ -191,15 +224,47 @@ export function createSignatures(table, prelude = '') {
     return path === null ? values(node, source, depth).map(named) : values(node, source, depth).flatMap((v) => (v.kind === 'tuple' ? (v.items[path] ?? v.items.flat()) : []));
   }
 
-  return { at, hover };
+  /** Імена, видимі в цьому місці, найближчі першими: спершу з коду учня, потім із коду перед ним. */
+  function names(source, pos) {
+    const found = new Map();
+    const inFunction = enclosingFunction(source.tree.resolveInner(pos, -1)) !== null;
+    const add = (binding, from, own) => {
+      if (found.has(binding.name)) return;
+      const lazy = () => (binding.kind === 'unknown' ? [] : bound(binding, from, 0));
+      found.set(binding.name, { name: binding.name, own, values: lazy });
+    };
+    const visible = (b) => (b.scope ? b.scope.from <= pos && pos <= b.scope.to && b.pos < pos : b.pos < pos || inFunction);
+    for (const b of bindings(source).filter(visible).reverse()) add(b, source, true);
+    if (source.outer) for (const b of bindings(source.outer).filter((o) => !o.scope).reverse()) add(b, source.outer, false);
+    return [...found.values()];
+  }
+
+  return { at, hover, names, commonOwners, call: enclosingCall, sourceOf: (text, tree) => ({ text, tree, outer }), valuesOf: (node, source) => values(node, source) };
 }
 
 /* ---------- Дерево коду ---------- */
 
-const slice = (node, source) => source.text.slice(node.from, node.to);
-const PUNCTUATION = new Set(['(', ')', '[', ']', '{', '}', ',', ':', '.', 'Comment', '⚠']);
+export const slice = (node, source) => source.text.slice(node.from, node.to);
+const PUNCTUATION = new Set(['(', ')', '[', ']', '{', '}', ',', ':', '.', '*', 'Comment', '⚠']);
 
-function children(node) {
+/** Вміст звичайного рядка в лапках; f-рядки, екрановані й багаторядкові не розбираються: null. */
+export const stringValue = (text) => /^(["'])([^"'\\\n]*)\1$/.exec(text)?.[2] ?? null;
+
+function dictEntries(node, source) {
+  const out = new Map();
+  for (let c = node.firstChild; c; c = c.nextSibling) {
+    const key = c.name === 'String' && c.nextSibling?.name === ':' ? stringValue(slice(c, source)) : null;
+    if (key !== null) out.set(key, { node: c.nextSibling.nextSibling, source });
+  }
+  return out;
+}
+
+/** Імена іменованих аргументів виклику: f(a, key=len) -> ['key']. */
+export function keywordNames(args, source) {
+  return args.getChildren('VariableName').filter((n) => n.nextSibling?.name === 'AssignOp').map((n) => slice(n, source));
+}
+
+export function children(node) {
   const out = [];
   for (let c = node.firstChild; c; c = c.nextSibling) if (!PUNCTUATION.has(c.name)) out.push(c);
   return out;
@@ -208,7 +273,7 @@ function children(node) {
 const cache = new WeakMap();
 
 /** Усі імена, що їх створює код: { name, pos, scope, kind, ... }. */
-function bindings(source) {
+export function bindings(source) {
   if (cache.has(source.tree)) return cache.get(source.tree);
   const out = [];
   source.tree.iterate({
@@ -227,6 +292,17 @@ function bindings(source) {
         if (name) add(slice(name, source), { kind: 'def', params: init ? paramList(init.getChild('ParamList'), source).slice(1) : [], pos: name.from });
       } else if (['ForStatement', 'LambdaExpression', 'ArrayComprehensionExpression', 'ComprehensionExpression', 'DictionaryComprehensionExpression', 'SetComprehensionExpression'].includes(node.name)) {
         loopNames(node, source, (name, binding) => add(name, { pos: node.from, scope: enclosingFunction(node), ...binding }));
+      } else if (node.name === 'ArgList' && node.getChild('for')) {
+        loopNames(node, source, (name, binding) => add(name, { pos: node.from, ...binding })); // sum(x for x in nums)
+      } else if (node.name === 'WithStatement' || node.name === 'TryStatement') {
+        for (const as of node.getChildren('as')) {
+          const value = node.name === 'WithStatement' ? { kind: 'value', node: as.prevSibling, path: null } : { kind: 'unknown' };
+          for (const n of targetNames(as.nextSibling)) add(slice(n, source), { ...value, pos: node.from });
+        }
+      } else if (node.name === 'NamedExpression' && node.firstChild.name === 'VariableName') {
+        add(slice(node.firstChild, source), { kind: 'value', node: node.lastChild, path: null });
+      } else if (['CapturePattern', 'AsPattern', 'StarPattern'].includes(node.name)) {
+        for (const n of node.getChildren('VariableName')) add(slice(n, source), { kind: 'unknown' });
       }
     },
   });
@@ -234,7 +310,14 @@ function bindings(source) {
   return out;
 }
 
-function enclosingFunction(node) {
+/** Імена в лівій частині присвоєння чи після for, у вкладених дужках теж. */
+function targetNames(node) {
+  if (!node) return [];
+  if (node.name === 'VariableName') return [node];
+  return ['TupleExpression', 'ArrayExpression', 'ParenthesizedExpression'].includes(node.name) ? children(node).flatMap(targetNames) : [];
+}
+
+export function enclosingFunction(node) {
   for (let n = node.parent; n; n = n.parent) if (n.name === 'FunctionDefinition') return n;
   return null;
 }
@@ -251,11 +334,11 @@ function assign(node, source, add) {
   if (!value) return;
   const packed = parts.at(-1).filter((n) => !PUNCTUATION.has(n.name)).length > 1;
   for (const targets of parts.slice(0, -1)) {
-    const names = targets.flatMap((n) => (n.name === 'TupleExpression' ? children(n) : [n])).filter((n) => n.name !== ',' && n.name !== '(' && n.name !== ')');
+    const names = targets.flatMap((n) => (n.name === 'TupleExpression' ? children(n) : [n])).filter((n) => !PUNCTUATION.has(n.name));
     const single = names.filter((n) => n.name !== 'TypeDef').length === 1;
     const items = parts.at(-1).filter((n) => !PUNCTUATION.has(n.name));
     names.forEach((n, i) => {
-      if (n.name !== 'VariableName') return;
+      if (n.name !== 'VariableName') return targetNames(n).forEach((inner) => add(slice(inner, source), { kind: 'unknown' }));
       if (single) add(slice(n, source), packed ? { kind: 'unknown' } : { kind: 'value', node: value, path: null });
       else if (packed) add(slice(n, source), { kind: 'value', node: items[i], path: null });
       else add(slice(n, source), { kind: 'value', node: value, path: i });
@@ -284,7 +367,7 @@ function loopNames(node, source, add) {
   for (let c = node.firstChild; c; c = c.nextSibling) {
     if (c.name === 'for') targets = [];
     else if (c.name === 'in' && targets) {
-      const names = targets.flatMap((n) => (n.name === 'VariableName' ? [n] : children(n))).filter((n) => n.name === 'VariableName');
+      const names = targets.flatMap(targetNames);
       for (const n of names) add(slice(n, source), { ...scope, ...(names.length === 1 ? { kind: 'each', node: c.nextSibling } : { kind: 'unknown' }) });
       targets = null;
     } else targets?.push(c);

@@ -2,7 +2,8 @@
 
 Формат: { "types": {тип: {"methods": {ім'я: [варіанти, повертає]}, "attrs": {ім'я: [типи]}}},
           "modules": {модуль: {"functions": {...}, "attrs": {...}}} }
-Варіант: список параметрів, як вони пишуться в def: ["by=None", "*", "sort=True"].
+Варіант: список параметрів, як вони пишуться в def: ["by=None", "*", "sort=True"]. Перед "/" стоять
+ті, що їх Python приймає лише за місцем, без імені.
 """
 
 import inspect
@@ -51,27 +52,27 @@ MODULES = [
 # Python не віддає їхніх сигнатур, або віддає лише (*args, **kwargs). Взято з документації.
 # Ключ: «тип.метод» або «модуль:функція».
 FIXED = {
-    "builtins:range": ["stop", "start, stop, step=1"],
-    "builtins:int": ["x=0", "x, base=10"],
+    "builtins:range": ["stop, /", "start, stop, step=1, /"],
+    "builtins:int": ["x=0, /", "x, /, base=10"],
     "builtins:str": ["object=''"],
-    "builtins:dict": ["iterable=(), **kwargs"],
+    "builtins:dict": ["iterable=(), /, **kwargs"],
     "builtins:max": ["iterable, *, key=None, default=…", "arg1, arg2, *args, key=None"],
     "builtins:min": ["iterable, *, key=None, default=…", "arg1, arg2, *args, key=None"],
     "builtins:iter": ["iterable", "callable, sentinel"],
-    "builtins:next": ["iterator, default=…"],
+    "builtins:next": ["iterator, default=…, /"],
     "builtins:type": ["object"],
-    "builtins:slice": ["stop", "start, stop, step=None"],
-    "builtins:getattr": ["object, name, default=…"],
+    "builtins:slice": ["stop, /", "start, stop, step=None, /"],
+    "builtins:getattr": ["object, name, default=…, /"],
     "builtins:zip": ["*iterables, strict=False"],
     "builtins:map": ["function, iterable, *iterables, strict=False"],
     "builtins:filter": ["function, iterable"],
     "builtins:bytes": ["source=b'', encoding='utf-8'"],
-    "builtins:vars": ["object=…"],
-    "builtins:dir": ["object=…"],
-    "math:log": ["x, base=e"],
+    "builtins:vars": ["object=…, /"],
+    "builtins:dir": ["object=…, /"],
+    "math:log": ["x, base=e, /"],
     "math:hypot": ["*coordinates"],
-    "collections:defaultdict": ["default_factory=None, **kwargs"],
-    "collections:Counter": ["iterable=None, **kwargs"],
+    "collections:defaultdict": ["default_factory=None, /, **kwargs"],
+    "collections:Counter": ["iterable=None, /, **kwargs"],
     "datetime:timedelta": ["days=0, seconds=0, microseconds=0, milliseconds=0, minutes=0, hours=0, weeks=0"],
     "datetime:datetime": ["year, month, day, hour=0, minute=0, second=0, microsecond=0, tzinfo=None, *, fold=0"],
     "datetime:date": ["year, month, day"],
@@ -79,16 +80,16 @@ FIXED = {
     "datetime.strptime": ["date_string, format"],
     "datetime.strftime": ["format"],
     "date.strftime": ["format"],
-    "str.count": ["sub, start=…, end=…"],
-    "str.find": ["sub, start=…, end=…"],
-    "str.rfind": ["sub, start=…, end=…"],
-    "str.index": ["sub, start=…, end=…"],
-    "str.startswith": ["prefix, start=…, end=…"],
-    "str.endswith": ["suffix, start=…, end=…"],
+    "str.count": ["sub, start=…, end=…, /"],
+    "str.find": ["sub, start=…, end=…, /"],
+    "str.rfind": ["sub, start=…, end=…, /"],
+    "str.index": ["sub, start=…, end=…, /"],
+    "str.startswith": ["prefix, start=…, end=…, /"],
+    "str.endswith": ["suffix, start=…, end=…, /"],
     "str.format": ["*args, **kwargs"],
-    "dict.pop": ["key, default=…"],
-    "dict.update": ["other, **kwargs"],
-    "Counter.update": ["iterable=None, **kwargs"],
+    "dict.pop": ["key, default=…, /"],
+    "dict.update": ["other, /, **kwargs"],
+    "Counter.update": ["iterable=None, /, **kwargs"],
     "numpy:arange": ["stop", "start, stop, step=1, dtype=None"],
     "numpy.random:uniform": ["low=0.0, high=1.0, size=None"],
     "PlotAccessor.__call__": ["x=None, y=None, kind='line', ax=None, subplots=False, sharex=None, sharey=False, layout=None, figsize=None, use_index=True, title=None, grid=None, legend=True, style=None, logx=False, logy=False, xticks=None, yticks=None, xlim=None, ylim=None, xlabel=None, ylabel=None, rot=None, fontsize=None, colormap=None, **kwargs"],
@@ -193,11 +194,16 @@ def _from_signature(sig, drop_self):
     if drop_self and params and params[0].name in ("self", "cls"):
         params = params[1:]
     out, star = [], False
-    for p in params:
+    last_positional = sum(p.kind is p.POSITIONAL_ONLY for p in params)
+    for i, p in enumerate(params):
+        if i and i == last_positional:
+            out.append("/")
         if p.kind is p.KEYWORD_ONLY and not star:
             out.append("*")
         star = star or p.kind in (p.KEYWORD_ONLY, p.VAR_POSITIONAL)
         out.append(_param(p))
+    if params and last_positional == len(params):
+        out.append("/")
     return out
 
 
@@ -281,11 +287,29 @@ def _collect(owner, holder, method):
     return out
 
 
+def _values(holder, known):
+    """Властивості типу і сталі модуля: df.empty, math.pi. Тип лише там, де його видно з самого значення."""
+    out = {}
+    for name in dir(holder):
+        raw = inspect.getattr_static(holder, name, None)
+        if name.startswith("_") or name in known or isinstance(raw, types.ModuleType):
+            continue
+        if isinstance(holder, types.ModuleType):
+            value = getattr(holder, name, None)
+            if callable(value) or type(value).__module__ in ("__future__", "typing"):
+                continue
+            out[name] = [type(value).__name__] if type(value).__name__ in TYPES else []
+        elif isinstance(raw, property) or inspect.isgetsetdescriptor(raw) or inspect.ismemberdescriptor(raw) or not callable(getattr(holder, name, raw)):
+            out[name] = []
+    return out
+
+
 def build():
     as_list = lambda attrs: {k: [v] if isinstance(v, str) else v for k, v in attrs.items()}  # noqa: E731
     table = {"types": {}, "modules": {}}
     for name, cls in TYPES.items():
-        table["types"][name] = {"methods": _collect(name, cls, True), "attrs": as_list(ATTRS.get(name, {}))}
+        table["types"][name] = {"methods": _collect(name, cls, True), "attrs": {**(known := as_list(ATTRS.get(name, {}))), **_values(cls, known)}}
     for name in MODULES:
-        table["modules"][name] = {"functions": _collect(name, importlib.import_module(name), False), "attrs": {}}
+        module = importlib.import_module(name)
+        table["modules"][name] = {"functions": _collect(name, module, False), "attrs": _values(module, {})}
     return json.dumps(table, ensure_ascii=False, separators=(",", ":"))
