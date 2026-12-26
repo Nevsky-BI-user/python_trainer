@@ -5,22 +5,21 @@ export default {
     {
       id: 'l5-1',
       title: 'NumPy масиви',
-      what: `NumPy це бібліотека для швидких обчислень. Її масив схожий на список чисел, але дія виконується одразу над усіма.`,
-      where: `на масивах NumPy побудовано pandas, багато інструментів машинного навчання і наукові розрахунки. Фотографія, звук і покази датчиків для комп'ютера теж масиви чисел.`,
-      theory: `<p>Підключають NumPy так: <code>import numpy as np</code>. Цикл для обчислень не потрібен, і на великих даних масив значно швидший за список.</p>
-<p>Створення масиву:</p>
+      intro: 'NumPy рахує з тисячами чисел одразу. Маєш ціни на тисячу товарів і хочеш додати ПДВ: пишеш одне множення, і воно спрацює для кожної ціни. Такий набір чисел називають масивом.',
+      theory: `<p>Підключають NumPy так: <code>import numpy as np</code>. Далі пишуть коротко, <code>np</code>. Цикл тут не потрібен, і на великих даних масив рахує значно швидше за список.</p>
+<p>Як зробити масив:</p>
 <ul>
-<li><code>np.array([1, 2, 3])</code>: зі списку</li>
-<li><code>np.zeros(5)</code> і <code>np.ones((2, 3))</code>: з нулів і з одиниць. <code>(2, 3)</code> це форма: 2 рядки, 3 стовпці</li>
-<li><code>np.arange(0, 10, 2)</code>: як <code>range</code>, числа з кроком, кінець не входить. <code>np.arange(0, 10, 2).tolist()</code> дає <code>[0, 2, 4, 6, 8]</code></li>
-<li><code>np.linspace(0, 1, 5)</code>: 5 чисел на рівній відстані, кінець входить. <code>np.linspace(0, 1, 5).tolist()</code> дає <code>[0.0, 0.25, 0.5, 0.75, 1.0]</code></li>
+<li><code>np.array([1, 2, 3])</code>: зі звичайного списку</li>
+<li><code>np.zeros(5)</code>: п'ять нулів. <code>np.ones((2, 3))</code>: таблиця з одиниць, 2 рядки і 3 стовпці</li>
+<li><code>np.arange(0, 10, 2)</code>: числа з кроком, як у <code>range</code>, останнє не береться. <code>np.arange(0, 10, 2).tolist()</code> дає <code>[0, 2, 4, 6, 8]</code></li>
+<li><code>np.linspace(0, 1, 5)</code>: 5 чисел через рівні проміжки, останнє береться. <code>np.linspace(0, 1, 5).tolist()</code> дає <code>[0.0, 0.25, 0.5, 0.75, 1.0]</code></li>
 </ul>
 <figure data-visual="create"></figure>
-<p>Властивості (без дужок): <code>arr.shape</code> форма, <code>arr.dtype</code> тип чисел. <code>arr.tolist()</code> робить звичайний список.</p>
-<p>Арифметика поелементна: <code>arr * 2</code>, <code>arr ** 2</code>, <code>arr + other</code>. Порівняння <code>arr &gt; 20</code> дає масив <code>True</code>/<code>False</code>, а <code>arr[arr &gt; 20]</code> лишає лише ті елементи, де <code>True</code>.</p>
+<p>Що можна спитати в масиву, без дужок: <code>arr.shape</code> скільки в ньому рядків і стовпців, <code>arr.dtype</code> якого типу числа. Звичайний список з нього робить <code>arr.tolist()</code>.</p>
+<p>Дія виконується з кожним числом окремо: <code>arr * 2</code>, <code>arr ** 2</code>, <code>arr + other</code>. Порівняння теж: <code>arr &gt; 20</code> дає <code>True</code> або <code>False</code> для кожного числа. А <code>arr[arr &gt; 20]</code> лишає тільки ті числа, де вийшло <code>True</code>.</p>
 <figure data-visual="elementwise"></figure>
-<p>Підсумки: <code>arr.sum()</code> сума, <code>arr.mean()</code> середнє, <code>arr.min()</code> і <code>arr.max()</code> найменше і найбільше, <code>arr.std()</code> стандартне відхилення (наскільки значення розкидані довкола середнього). Медіану, значення посередині впорядкованого ряду, рахує функція <code>np.median(arr)</code>.</p>
-<p>Тут Python працює в браузері (WebAssembly, 32 біти), тому цілі масиви мають тип <code>int32</code>. На звичайному комп'ютері той самий код покаже <code>int64</code>.</p>`,
+<p>Підсумки: <code>arr.sum()</code> сума, <code>arr.mean()</code> середнє, <code>arr.min()</code> і <code>arr.max()</code> найменше і найбільше. <code>arr.std()</code> стандартне відхилення: наскільки числа зазвичай далекі від середнього. <code>np.median(arr)</code> медіана: число посередині, якщо поставити всі від меншого до більшого.</p>
+<p>У тренажері тип цілих чисел буде <code>int32</code>, бо Python тут працює в браузері. На звичайному комп'ютері той самий код покаже <code>int64</code>.</p>`,
       visuals: {
         create: { kind: 'rows', setup: 'import numpy as np', rows: [['np.array([3, 1, 4, 1, 5])', 'np.array([3, 1, 4, 1, 5])'], ['np.zeros(5)', 'np.zeros(5)'], ['np.arange(0, 10, 2)', 'np.arange(0, 10, 2)'], ['np.linspace(0, 1, 5)', 'np.linspace(0, 1, 5)']] },
         elementwise: {
@@ -176,18 +175,18 @@ print(arr)`,
     {
       id: 'l5-2',
       title: 'Індексація, маски і np.where',
-      what: `Маска це відповідь «так» чи «ні» для кожного числа в масиві. За нею потрібні значення відбирають, рахують і замінюють одним рядком.`,
-      where: `знайти години, коли сервер був перевантажений, відкинути збої датчика, порахувати частку вчасних доставок, позначити дні, коли план не виконано.`,
-      theory: `<p><strong>Булева маска</strong>: порівняння масиву з числом дає масив <code>True</code>/<code>False</code> тієї ж довжини. <code>arr[mask]</code> лишає лише елементи, де стоїть <code>True</code>. Умови поєднують через <code>&amp;</code> (і), <code>|</code> (або), <code>~</code> (не), кожну умову беруть у дужки: <code>arr[(arr &gt; 10) &amp; (arr &lt; 50)]</code>.</p>
+      intro: 'Маска це відповідь «так» чи «ні» для кожного числа в масиві. Питаєш: чи більше за 100? І одним рядком забираєш лише такі числа, рахуєш, скільки їх, або замінюєш на інші.',
+      theory: `<p><strong>Маска</strong>: порівняй масив із числом, і отримаєш <code>True</code> або <code>False</code> на кожному місці. <code>arr[mask]</code> забирає числа, де стоїть <code>True</code>. Дві умови з'єднують знаком <code>&amp;</code> (і) або <code>|</code> (або), «не» пишуть як <code>~</code>. Кожну умову беруть у дужки: <code>arr[(arr &gt; 10) &amp; (arr &lt; 50)]</code>.</p>
 <figure data-visual="mask"></figure>
-<p><strong>Підрахунок за умовою</strong>: <code>True</code> рахується як 1, тому <code>(arr &gt; 100).sum()</code> дає кількість, а <code>(arr &gt; 100).mean()</code> дає частку таких елементів.</p>
-<p><strong>Вибір за списком індексів</strong>: <code>arr[[0, 3, 4]]</code> повертає елементи на цих позиціях у вказаному порядку. <code>np.where(умова)</code> з одним аргументом повертає позиції, де умова істинна (кортеж, тож беремо <code>[0]</code>).</p>
+<p><strong>Скільки таких чисел</strong>: <code>True</code> рахується як 1, а <code>False</code> як 0. Тому <code>(arr &gt; 100).sum()</code> дає їхню кількість, а <code>(arr &gt; 100).mean()</code> їхню частку: 0.25 це чверть.</p>
+<p><strong>Взяти за номерами</strong>: <code>arr[[0, 3, 4]]</code> дає числа з місць 0, 3 і 4. А на яких місцях умова правдива, каже <code>np.where(умова)[0]</code>.</p>
 <figure data-visual="fancy"></figure>
-<p><strong>np.where(умова, a, b)</strong> будує новий масив: де умова істинна, береться <code>a</code>, інакше <code>b</code>. <code>a</code> і <code>b</code> можуть бути числами або масивами тієї ж довжини. <code>np.clip(arr, низ, верх)</code> обрізає значення до меж. Збій можна позначити як <code>np.nan</code> і рахувати без нього: <code>np.nanmean</code>, <code>np.nansum</code>.</p>
+<p><strong>Одне з двох</strong>: <code>np.where(умова, a, b)</code> для кожного числа вибирає <code>a</code>, якщо умова правдива, і <code>b</code>, якщо ні. <code>np.clip(arr, низ, верх)</code> не випускає числа за межі: менші стають рівні нижній, більші верхній.</p>
+<p>Збій датчика можна позначити як <code>np.nan</code>, це «немає числа». Тоді середнє і суму рахують <code>np.nanmean</code> і <code>np.nansum</code>, вони такі місця пропускають.</p>
 <figure data-visual="where"></figure>
-<p><strong>Сортування</strong>: <code>np.sort(arr)</code> повертає відсортовану копію, <code>arr.argsort()</code> повертає індекси, у порядку яких масив був би відсортований. Через них сортують інший масив тієї ж довжини (наприклад, назви за продажами), а <code>[::-1]</code> перевертає порядок на спадний.</p>
+<p><strong>Сортування</strong>: <code>np.sort(arr)</code> дає новий масив від меншого до більшого. <code>arr.argsort()</code> дає не самі числа, а їхні номери: хто має стояти першим, хто другим. За цими номерами можна впорядкувати інший масив, наприклад назви товарів за їхніми продажами. Щоб найбільші були першими, порядок перевертають: <code>[::-1]</code>.</p>
 <figure data-visual="argsort"></figure>
-<p><code>arr.tolist()</code> перетворює масив на звичайний список Python: він друкується через кому і без типів NumPy.</p>`,
+<p><code>arr.tolist()</code> робить з масиву звичайний список, він охайніше друкується.</p>`,
       visuals: {
         mask: {
           kind: 'rows',
@@ -375,17 +374,16 @@ expect(all(approx(a, b) for a, b in zip(fixed.tolist(), want)), "Суми пон
     {
       id: 'l5-3',
       title: 'Двовимірні масиви і осі',
-      what: `Двовимірний масив це таблиця чисел з рядками і стовпцями. Вісь каже, в який бік її згортати: підсумок по стовпцях чи по рядках.`,
-      where: `продажі «магазин на місяць», оцінки «учень на предмет», чорно-біла фотографія, де кожне число це яскравість однієї точки.`,
-      theory: `<p><strong>Форма</strong>: <code>m.shape</code> дає кортеж <code>(рядки, стовпці)</code>. <code>arr.reshape(4, 3)</code> перекладає одновимірний масив у таблицю 4 на 3 (кількість елементів має збігтися), а <code>-1</code> замість одного з чисел просить NumPy порахувати його самому.</p>
+      intro: 'Двовимірний масив це таблиця чисел: наприклад, рядки це магазини, стовпці це місяці. Її можна додати в двох напрямках: скільки продав кожен магазин за весь час і скільки всі магазини продали за кожен місяць.',
+      theory: `<p><strong>Форма</strong>: <code>m.shape</code> каже, скільки рядків і скільки стовпців. <code>arr.reshape(4, 3)</code> перекладає довгий ряд із 12 чисел у таблицю 4 на 3. Одне з двох чисел можна замінити на <code>-1</code>, тоді NumPy порахує його сам.</p>
 <figure data-visual="reshape"></figure>
-<p><strong>Індексація</strong>: <code>m[1, 2]</code> дає елемент у рядку 1, стовпці 2; <code>m[0]</code> дає весь рядок, <code>m[:, 0]</code> дає весь стовпець.</p>
+<p><strong>Взяти частину</strong>: спершу рядок, потім стовпець, лічба з нуля. <code>m[1, 2]</code> одне число, <code>m[0]</code> увесь перший рядок, <code>m[:, 0]</code> увесь перший стовпець. Двокрапка тут означає «всі».</p>
 <figure data-visual="index"></figure>
-<p><strong>Осі</strong>: <code>m.sum(axis=0)</code> згортає рядки і дає підсумок для кожного стовпця, <code>m.sum(axis=1)</code> згортає стовпці і дає підсумок для кожного рядка. Простіше запам'ятати так: вказана вісь зникає з форми. Те саме працює для <code>mean</code>, <code>max</code>, <code>min</code>, <code>argmax</code>.</p>
+<p><strong>У який бік рахувати</strong>: <code>m.sum(axis=0)</code> додає згори вниз, виходить одне число на кожен стовпець. <code>m.sum(axis=1)</code> додає зліва направо, виходить одне число на кожен рядок. Так само працюють <code>mean</code>, <code>max</code>, <code>min</code> і <code>argmax</code> (номер найбільшого).</p>
 <figure data-visual="axis"></figure>
-<p><strong>Broadcasting</strong>: операція між масивами різної форми, коли одна з осей має довжину 1. <code>m / m.sum(axis=1, keepdims=True)</code> ділить кожен рядок на його суму і дає частки; <code>keepdims=True</code> лишає форму <code>(рядки, 1)</code>, тож ділення йде рядок за рядком. <code>m - m.mean(axis=0)</code> віднімає від кожного стовпця його середнє.</p>
+<p><strong>Таблиця і один стовпець</strong>. Щоб дізнатися частку кожного місяця в продажах магазину, кожне число ділять на суму його рядка: <code>m / m.sum(axis=1, keepdims=True)</code>. Тут <code>keepdims=True</code> лишає суми стовпчиком, і кожна стоїть навпроти свого рядка. <code>m - m.mean(axis=0)</code> показує, наскільки кожне число більше чи менше за середнє свого стовпця. Коли NumPy сам розтягує один стовпець чи рядок на всю таблицю, це називають broadcasting.</p>
 <figure data-visual="broadcast"></figure>
-<p><code>np.round(m, 2)</code> округлює весь масив. <code>np.percentile(arr, 90)</code> дає значення, нижче за яке лежить 90% даних; можна передати список <code>[25, 50, 75]</code> і вісь <code>axis</code>.</p>`,
+<p><code>np.round(m, 2)</code> округлює всі числа. <code>np.percentile(arr, 90)</code> знаходить межу, нижче за яку лежить 90% чисел. Можна спитати кілька меж одразу, <code>[25, 50, 75]</code>, і вказати напрямок через <code>axis</code>.</p>`,
       visuals: {
         reshape: { kind: 'frames', setup: 'import numpy as np\narr = np.arange(10, 90, 10)', from: ['arr'], ops: ['arr.reshape(2, 4)', 'arr.reshape(4, 2)', 'arr.reshape(2, -1)'] },
         index: { kind: 'cells', setup: 'import numpy as np\nm = np.array([[3, 7, 1, 8], [5, 2, 9, 4], [6, 0, 4, 2]])', base: 'm', show: ['m[1, 2]', 'm[0]', 'm[:, 0]', 'm[1:, 1:3]'] },

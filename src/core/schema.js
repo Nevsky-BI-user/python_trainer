@@ -4,7 +4,7 @@ const FORBIDDEN = /[\u2013\u2014]/;
 
 const KEYS = {
   module: ['id', 'title', 'lessons'],
-  lesson: ['id', 'title', 'what', 'where', 'theory', 'visuals', 'examples', 'exercises'],
+  lesson: ['id', 'title', 'intro', 'theory', 'visuals', 'examples', 'exercises'],
   example: ['code', 'output', 'images'],
   exercise: ['task', 'starter', 'solution', 'expected', 'check', 'hint'],
   level: ['id', 'level', 'title', 'description', 'tasks'],
@@ -58,8 +58,7 @@ export function validateContent({ modules, levels }) {
       keys(lesson, 'lesson', lw);
       need(lesson, 'id', lw);
       need(lesson, 'title', lw);
-      need(lesson, 'what', lw);
-      need(lesson, 'where', lw);
+      need(lesson, 'intro', lw);
       need(lesson, 'theory', lw);
       uniq(lesson.id, lw);
       const marks = [...String(lesson.theory).matchAll(/<figure data-visual="([^"]*)"><\/figure>/g)].map(([, key]) => key);

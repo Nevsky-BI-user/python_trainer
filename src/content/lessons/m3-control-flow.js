@@ -5,13 +5,12 @@ export default {
     {
       id: 'l3-1',
       title: 'Умовні оператори',
-      what: `Умовний оператор дає програмі вибір: виконати ці рядки чи інші, залежно від даних.`,
-      where: `знижка за сумою замовлення, «невірний пароль» замість входу, червоний колір для невиконаного плану, попередження, коли товар на складі закінчується.`,
-      theory: `<p><code>if</code> виконує блок, коли умова справджується. <code>elif</code> перевіряє наступну умову, якщо попередні не спрацювали, <code>else</code> ловить решту. Виконується лише перший блок, що підійшов, тому порядок умов важливий: найвищий поріг ставлять першим.</p>
-<p>Після умови стоїть двокрапка, а блок пишуть з відступом у 4 пробіли. Відступ це частина синтаксису: за ним Python розуміє, що належить до <code>if</code>. Блоки можна вкладати один в один.</p>
+      intro: 'Умова дає програмі вибір. Наприклад: якщо замовлення дорожче за 1000 грн, дай знижку, інакше рахуй повну ціну.',
+      theory: `<p><code>if</code> означає «якщо»: рядки під ним спрацюють, коли умова правдива. <code>elif</code> означає «інакше, якщо» і ставить наступне питання. <code>else</code> означає «в усіх інших випадках». Python іде зверху вниз і зупиняється на першій правдивій умові, решту не дивиться. Тому «від 1000 грн» перевіряють раніше, ніж «від 500 грн»: інакше замовлення на 1200 грн отримає меншу знижку.</p>
+<p>Після умови ставлять двокрапку, а рядки під нею зсувають праворуч на 4 пробіли. За цим відступом Python бачить, що належить до <code>if</code>. Усередині одного <code>if</code> можна написати інший.</p>
 <figure data-visual="branch"></figure>
-<p>Умови поєднують через <code>and</code>, <code>or</code>, <code>not</code>: <code>if x &gt; 0 and y &gt; 0:</code>. Короткий вибір пишуть в один рядок: <code>value = a if умова else b</code>.</p>
-<p>Чи складається рядок лише з цифр, каже <code>рядок.isdigit()</code>: <code>"2026".isdigit()</code> дає <code>True</code>, <code>"20 26".isdigit()</code> дає <code>False</code>.</p>`,
+<p>Кілька умов з'єднують словами <code>and</code>, <code>or</code>, <code>not</code>: <code>if x &gt; 0 and y &gt; 0:</code>. Якщо треба лише вибрати одне з двох значень, досить одного рядка: <code>value = a if умова else b</code>.</p>
+<p>Чи в тексті самі лише цифри, питають так: <code>рядок.isdigit()</code>. <code>"2026".isdigit()</code> дає <code>True</code>, а <code>"20 26".isdigit()</code> дає <code>False</code>, бо там пробіл.</p>`,
       visuals: {
         branch: { kind: 'branch', name: 'total', values: ['1200', '700', '300'], code: `if total >= 1000:
     discount = 0.1
@@ -139,24 +138,23 @@ else:
     {
       id: 'l3-2',
       title: 'Цикли for',
-      what: `Цикл повторює ті самі дії для кожного елемента. Для десяти рядків і для мільйона код однаковий.`,
-      where: `надіслати лист кожному клієнту зі списку, обробити всі файли в теці, скласти чеки за день, перевірити кожен рядок вивантаження на помилки.`,
-      theory: `<p><code>for x in послідовність:</code> бере елементи по одному, і блок з відступом виконується для кожного. Працює зі списками, кортежами й рядками.</p>
+      intro: 'Цикл робить ту саму дію з кожним елементом по черзі. Треба надіслати лист сотні клієнтів: пишеш дію один раз, а програма повторює її сто разів.',
+      theory: `<p><code>for x in список:</code> читається «для кожного x зі списку». Змінна <code>x</code> по черзі стає кожним елементом, і щоразу виконуються рядки з відступом. Замість списку може бути кортеж або текст, тоді x це один символ.</p>
 <figure data-visual="loop"></figure>
-<p>Що ставлять після <code>in</code>:</p>
+<p>Що ще можна поставити після <code>in</code>:</p>
 <ul>
 <li><code>range(stop)</code>: числа від 0 до stop, сам stop не входить. <code>list(range(4))</code> дає <code>[0, 1, 2, 3]</code></li>
 <li><code>range(start, stop, step)</code>: від start з кроком step. <code>list(range(0, 10, 3))</code> дає <code>[0, 3, 6, 9]</code></li>
-<li><code>enumerate(список, start=1)</code>: пари (номер, елемент), без <code>start</code> лічба з нуля. <code>list(enumerate(["a", "b"]))</code> дає <code>[(0, "a"), (1, "b")]</code></li>
-<li><code>zip(a, b)</code>: пари з двох списків, зупиняється на коротшому. <code>list(zip([1, 2], ["x", "y"]))</code> дає <code>[(1, "x"), (2, "y")]</code></li>
+<li><code>enumerate(список, start=1)</code>: дає елемент разом з номером. Без <code>start</code> лічба йде з нуля: <code>list(enumerate(["a", "b"]))</code> дає <code>[(0, "a"), (1, "b")]</code></li>
+<li><code>zip(a, b)</code>: бере по одному з двох списків і складає в пари. Закінчився коротший список, закінчився і цикл. <code>list(zip([1, 2], ["x", "y"]))</code> дає <code>[(1, "x"), (2, "y")]</code></li>
 </ul>
-<p>Пару одразу розкладають на дві змінні: <code>for i, name in enumerate(names):</code>.</p>
+<p>Номер і елемент одразу кладуть у дві змінні: <code>for i, name in enumerate(names):</code>.</p>
 <figure data-visual="sources"></figure>
-<p>Керування циклом: <code>break</code> виходить з нього, <code>continue</code> переходить до наступного елемента.</p>
+<p>Зупинити цикл раніше: <code>break</code>. Пропустити цей елемент і взяти наступний: <code>continue</code>.</p>
 <figure data-visual="control"></figure>
-<p>Накопичення: перед циклом <code>total = 0</code>, у циклі <code>total += n</code>, це коротко від <code>total = total + n</code>. Список збирають так само: спершу <code>result = []</code>, потім <code>result.append(x)</code>.</p>
+<p>Щоб порахувати суму, перед циклом кладуть нуль, <code>total = 0</code>, а в циклі додають по одному числу: <code>total += n</code>. Це коротко від <code>total = total + n</code>. Новий список збирають так само: спершу порожній <code>result = []</code>, у циклі <code>result.append(x)</code>.</p>
 <figure data-visual="total"></figure>
-<p><code>print</code> після тексту переходить на новий рядок. Аргумент <code>end</code> це змінює: <code>print(i, end=" ")</code> ставить пробіл, і числа йдуть в один рядок. <code>print()</code> без аргументів просто переходить на новий рядок.</p>`,
+<p><code>print</code> щоразу починає новий рядок. Щоб числа йшли поруч, кажуть, чим закінчувати: <code>print(i, end=" ")</code> ставить пробіл. <code>print()</code> без нічого просто переходить на новий рядок.</p>`,
       visuals: {
         loop: { kind: 'trace', code: `for city in ["Київ", "Львів", "Одеса"]:
     print(city)` },
@@ -304,15 +302,14 @@ for n in nums:
     {
       id: 'l3-dict',
       title: 'Словник у циклі',
-      what: `Цикл проходить словник пара за парою. Так його друкують, відбирають потрібне і рахують, чого скільки.`,
-      where: `підсумок голосування, кількість замовлень у кожному місті, витрати за категоріями в банківському застосунку, найчастіші слова у відгуках.`,
-      theory: `<p>Метод <code>.items()</code> віддає словник парами (ключ, значення). У циклі кожну пару одразу розкладають на дві змінні: <code>for name, price in prices.items():</code>. Без <code>.items()</code> цикл <code>for name in prices:</code> бере лише ключі.</p>
+      intro: 'Цикл може пройти словник пара за парою: назва товару і ціна, місто і кількість замовлень. Так словник друкують, вибирають із нього потрібне і рахують, чого скільки.',
+      theory: `<p><code>.items()</code> віддає пари «ключ і значення» одну за одною. Кожну пару одразу кладуть у дві змінні: <code>for name, price in prices.items():</code>. Без <code>.items()</code> цикл <code>for name in prices:</code> бере самі ключі.</p>
 <figure data-visual="loop"></figure>
 <p><strong>Порахувати, чого скільки</strong>. Уяви підрахунок бюлетенів на папері: береш бюлетень, шукаєш на аркуші таку відповідь і ставиш біля неї риску. Якщо такої відповіді ще немає, дописуєш її. У коді стос бюлетенів це список <code>words</code>, бюлетень у руці це <code>w</code>, аркуш з рисками це словник <code>counts</code>.</p>
 <p>Перед циклом аркуш чистий: <code>counts = {}</code>. У циклі <code>for w in words:</code> один рядок: <code>counts[w] = counts.get(w, 0) + 1</code>. Скільки рисок уже є (для нового слова 0), плюс одна, і записати назад.</p>
 <figure data-visual="tally"></figure>
-<p>Так само складають суми за містами чи категоріями: замість одиниці додають число, <code>totals[city] = totals.get(city, 0) + amount</code>.</p>
-<p><strong>Рівні колонки у виводі</strong>. У f-рядку після двокрапки можна задати ширину поля: <code>{name:&lt;8}</code> ставить текст ліворуч і добирає пробілами до 8 символів, <code>{price:&gt;6}</code> притискає число праворуч у полі на 6. Кома відділяє тисячі: <code>f"{12500:,}"</code> дає <code>"12,500"</code>. Разом з округленням: <code>{total:&gt;12,.2f}</code>.</p>
+<p>Так само рахують гроші по містах чи категоріях. Замість одиниці додають суму: <code>totals[city] = totals.get(city, 0) + amount</code>.</p>
+<p><strong>Рівні колонки на екрані</strong>. У f-рядку після двокрапки кажуть, скільки місця відвести. <code>{name:&lt;8}</code>: текст ліворуч, місця на 8 символів, решту заповнять пробіли. <code>{price:&gt;6}</code>: число праворуч, місця на 6. Кома розділяє тисячі: <code>f"{12500:,}"</code> дає <code>"12,500"</code>. Усе разом: <code>{total:&gt;12,.2f}</code>.</p>
 <figure data-visual="columns"></figure>`,
       visuals: {
         loop: { kind: 'trace', code: `prices = {"кава": 45, "чай": 30}
@@ -441,25 +438,24 @@ for name, amount in pay.items():
     {
       id: 'l3-3',
       title: 'Comprehensions',
-      what: `List comprehension це цикл, стиснутий в один рядок: узяв елементи, відібрав потрібні, перетворив і одразу маєш новий список.`,
-      where: `щоденна дрібна робота з даними: привести назви до одного написання, лишити тільки оплачені замовлення, дістати пошту з кожної анкети, перерахувати ціни в іншу валюту.`,
-      theory: `<p>Запис: <code>[вираз for x in послідовність]</code>. <code>[x * 2 for x in [1, 2, 3]]</code> дає <code>[2, 4, 6]</code>. Довший варіант того самого: цикл <code>for</code> з <code>append</code>.</p>
+      intro: 'Часто цикл просто бере список, щось робить з кожним елементом і складає новий список. Для цього є короткий запис в один рядок, його називають list comprehension. Так одним рядком переводять усі ціни в іншу валюту.',
+      theory: `<p>Запис: <code>[що зробити з x for x in список]</code>. <code>[x * 2 for x in [1, 2, 3]]</code> дає <code>[2, 4, 6]</code>: для кожного x зі списку порахуй x * 2 і поклади в новий список. Довший варіант того самого: порожній список, цикл <code>for</code> і <code>append</code>.</p>
 <figure data-visual="parts"></figure>
 <ul>
-<li>З відбором: <code>[x for x in nums if x &gt; 0]</code> лишає тільки елементи, що підходять</li>
-<li>З вибором значення: <code>["+" if x &gt; 0 else "-" for x in nums]</code> перетворює кожен елемент. Тут <code>if ... else</code> стоїть перед <code>for</code></li>
+<li>Лише потрібні: <code>[x for x in nums if x &gt; 0]</code> бере тільки числа, більші за нуль</li>
+<li>Одне з двох: <code>["+" if x &gt; 0 else "-" for x in nums]</code> замінює кожне число на плюс або мінус. Тут <code>if ... else</code> стоїть перед <code>for</code></li>
 <li>Словник: <code>{k: v * 2 for k, v in d.items()}</code>. Поміняти ключі й значення місцями: <code>{v: k for k, v in d.items()}</code></li>
 <li>Множина: <code>{len(w) for w in words}</code></li>
-<li>Таблиця: <code>[[i * j for j in range(3)] for i in range(2)]</code>, внутрішній список збирається для кожного i. Виходить 2 рядки по 3 числа</li>
+<li>Таблиця, тобто список у списку: <code>[[i * j for j in range(3)] for i in range(2)]</code>. Для кожного i внутрішній список збирається заново, виходить 2 рядки по 3 числа</li>
 </ul>
 <figure data-visual="filter"></figure>
-<p>До кожного елемента можна застосувати метод чи функцію: <code>[n.strip() for n in names]</code>. Для імен зручний <code>.title()</code>: кожне слово з великої літери. <code>"анна коваль".title()</code> дає <code>"Анна Коваль"</code>.</p>
-<p><strong>Чи справджується хоч для одного, чи для всіх</strong>:</p>
+<p>Кожен елемент можна й почистити: <code>[n.strip() for n in names]</code>. Для імен зручний <code>.title()</code>, він починає кожне слово з великої літери: <code>"анна коваль".title()</code> дає <code>"Анна Коваль"</code>.</p>
+<p><strong>Хоч один чи всі</strong>:</p>
 <ul>
-<li><code>any(...)</code>: <code>True</code>, якщо справджується хоч один елемент. <code>any([False, True])</code> дає <code>True</code></li>
-<li><code>all(...)</code>: <code>True</code>, якщо справджуються всі. <code>all([False, True])</code> дає <code>False</code></li>
+<li><code>any(...)</code>: <code>True</code>, якщо є хоч одне <code>True</code>. <code>any([False, True])</code> дає <code>True</code></li>
+<li><code>all(...)</code>: <code>True</code>, якщо там самі <code>True</code>. <code>all([False, True])</code> дає <code>False</code></li>
 </ul>
-<p>У дужках пишуть той самий запис, лише без квадратних дужок. Чи є в тексті цифра: <code>any(ch.isdigit() for ch in text)</code>.</p>
+<p>У дужках пишуть той самий короткий запис, лише без квадратних дужок. Чи є в тексті хоч одна цифра: <code>any(ch.isdigit() for ch in text)</code>.</p>
 <figure data-visual="digits"></figure>`,
       visuals: {
         parts: { kind: 'parts', setup: 'nums = [1, 2, 3]', code: '[x * 2 for x in nums]', parts: [['x * 2', 'що покласти в новий список'], ['x', 'ім\'я для чергового елемента'], ['nums', 'звідки брати елементи']], result: true },
@@ -539,7 +535,7 @@ for row in matrix:
 print([n for n in nums if n > 10])`,
         },
         {
-          task: 'З <code>["apple", "BANANA", "Cherry"]</code> отримай список у нижньому регістрі.',
+          task: 'З <code>["apple", "BANANA", "Cherry"]</code> отримай список, де всі літери малі.',
           starter: `fruits = ["apple", "BANANA", "Cherry"]
 # твій код
 `,

@@ -5,24 +5,23 @@ export default {
     {
       id: 'l6-1',
       title: 'Series та DataFrame',
-      what: `Pandas це бібліотека для таблиць, такий собі Excel у вигляді коду. Рядки й колонки ті самі, але кожну дію записано, і завтра її можна повторити на нових даних.`,
-      where: `щоденний інструмент аналітика: замовлення з CRM, банківська виписка, результати опитування, продажі за рік, які вже не вміщаються на аркуш Excel.`,
+      intro: 'Pandas це таблиці в Python, як Excel, тільки кожну дію записано в коді. Завтра прийде новий файл із замовленнями, запустиш той самий код і отримаєш готовий звіт.',
       theory: `<p>Підключають pandas так: <code>import pandas as pd</code>.</p>
 <ul>
-<li><strong>Series</strong>: одна колонка, значення з підписами. <code>pd.Series([10, 20], index=["a", "b"])</code>, підписи задає <code>index</code>. Значення беруть за підписом: <code>s["a"]</code></li>
-<li><strong>DataFrame</strong>: таблиця з кількох колонок. <code>pd.DataFrame({"city": ["Львів", "Одеса"], "sales": [10, 20]})</code>: ключі словника стають назвами колонок</li>
+<li><strong>Series</strong>: одна колонка. <code>pd.Series([10, 20], index=["a", "b"])</code>: числа 10 і 20 з підписами a і b. Число беруть за підписом: <code>s["a"]</code></li>
+<li><strong>DataFrame</strong>: ціла таблиця. <code>pd.DataFrame({"city": ["Львів", "Одеса"], "sales": [10, 20]})</code>: ключі словника стають назвами колонок</li>
 </ul>
 <figure data-visual="frame"></figure>
-<p>Справжні дані майже завжди приходять файлом: <code>df = pd.read_csv("orders.csv")</code>. CSV це текст, де колонки розділено комами, а перший рядок містить їхні назви. Якщо роздільник інший, його вказують: <code>sep=";"</code>. У деяких задачах вміст файлу записано просто в коді, тоді пишуть <code>pd.read_csv(io.StringIO(text))</code>: <code>io.StringIO</code> видає текст за файл.</p>
-<p>Перший погляд на дані:</p>
+<p>Найчастіше таблицю читають із файлу: <code>df = pd.read_csv("orders.csv")</code>. CSV це простий текст: у першому рядку назви колонок, далі дані через кому. Якщо між ними не кома, а щось інше, про це кажуть: <code>sep=";"</code>. У деяких задачах файлу немає, а його текст записано просто в коді. Тоді пишуть <code>pd.read_csv(io.StringIO(text))</code>: <code>io.StringIO</code> видає текст за файл.</p>
+<p>Що подивитись насамперед:</p>
 <ul>
-<li><code>df.head(3)</code> і <code>df.tail(3)</code>: перші й останні рядки, без числа 5</li>
-<li><code>df.info()</code>: колонки, їхні типи і скільки в кожній заповнено</li>
-<li><code>df.describe()</code>: середнє, мінімум, максимум і квартилі числових колонок</li>
-<li><code>df.shape</code>: пара (рядки, колонки), <code>df.columns</code>: назви колонок, <code>df.dtypes</code>: їхні типи. Це властивості, вони пишуться без дужок</li>
-<li><code>len(df)</code>: кількість рядків</li>
+<li><code>df.head(3)</code> і <code>df.tail(3)</code>: три перші й три останні рядки. Без числа покаже п'ять</li>
+<li><code>df.info()</code>: які є колонки, якого вони типу і скільки в кожній заповнено</li>
+<li><code>df.describe()</code>: середнє, найменше, найбільше та інші підсумки для колонок із числами</li>
+<li><code>df.shape</code>: скільки рядків і колонок, <code>df.columns</code>: назви колонок, <code>df.dtypes</code>: їхні типи. Ці три пишуть без дужок</li>
+<li><code>len(df)</code>: скільки рядків</li>
 </ul>
-<p>Колонку беруть за назвою, <code>df["sales"]</code>, і рахують по ній: <code>.sum()</code>, <code>.mean()</code>, <code>.max()</code>, <code>.min()</code>. Нову колонку створює присвоєння, арифметика йде по рядках: <code>df["tax"] = df["sales"] * 0.2</code>.</p>
+<p>Колонку беруть за назвою, <code>df["sales"]</code>, і одразу рахують: <code>.sum()</code>, <code>.mean()</code>, <code>.max()</code>, <code>.min()</code>. Нову колонку додають так: ліворуч її назва, праворуч що рахувати. <code>df["tax"] = df["sales"] * 0.2</code> порахує податок у кожному рядку.</p>
 <figure data-visual="columns"></figure>`,
       visuals: {
         frame: { kind: 'parts', setup: 'import pandas as pd', code: 'pd.DataFrame({"city": ["Львів", "Одеса"], "sales": [10, 20]})', parts: [['"city"', 'назва колонки'], ['["Львів", "Одеса"]', 'значення цієї колонки згори вниз'], ['"sales"', 'назва наступної колонки'], ['[10, 20]', 'її значення, стільки ж']], result: true },
@@ -196,23 +195,23 @@ print(df["price"].mean())`,
     {
       id: 'l6-2',
       title: 'Pandas: фільтрація і вибірка',
-      what: `Фільтрація лишає в таблиці тільки рядки, що підходять під умову, а вибірка колонок тільки потрібні поля.`,
-      where: `майже кожне питання до даних починається з відбору: неоплачені рахунки, клієнти з одного міста, замовлення за вихідні, товари, яких немає на складі. Те саме робить фільтр в Excel.`,
-      theory: `<p>Одна колонка це <code>df["city"]</code>, кілька це <code>df[["city", "salary"]]</code>: у подвійних дужках стоїть список назв, і результат лишається таблицею.</p>
+      intro: 'Фільтр лишає в таблиці тільки потрібні рядки. Наприклад, лише неоплачені рахунки або лише клієнтів зі Львова. Працює так само, як фільтр в Excel, але умову пишеш словами коду.',
+      theory: `<p>Одну колонку беруть так: <code>df["city"]</code>. Кілька колонок так: <code>df[["city", "salary"]]</code>, у подвійних дужках, бо всередині список назв.</p>
 <figure data-visual="columns"></figure>
-<p><strong>Фільтр</strong>: <code>df["salary"] &gt; 100</code> дає <code>True</code>/<code>False</code> для кожного рядка, а <code>df[df["salary"] &gt; 100]</code> лишає рядки, де <code>True</code>. Кілька умов поєднують через <code>&amp;</code> (і), <code>|</code> (або), <code>~</code> (не), кожну беруть у дужки: <code>df[(df["a"] &gt; 10) &amp; (df["b"] &lt; 20)]</code>. Слова <code>and</code> та <code>or</code> тут дають помилку.</p>
+<p><strong>Фільтр</strong>: <code>df["salary"] &gt; 100</code> відповідає <code>True</code> або <code>False</code> для кожного рядка. Поклади цю умову в дужки, <code>df[df["salary"] &gt; 100]</code>, і лишаться рядки з <code>True</code>.</p>
+<p>Дві умови з'єднують знаками: <code>&amp;</code> і, <code>|</code> або, <code>~</code> не. Кожну беруть у свої дужки: <code>df[(df["a"] &gt; 10) &amp; (df["b"] &lt; 20)]</code>. Слова <code>and</code> та <code>or</code> тут дадуть помилку.</p>
 <figure data-visual="filter"></figure>
-<p>Готові перевірки для фільтра:</p>
+<p>Готові умови, які часто потрібні:</p>
 <ul>
-<li><code>df["city"].isin(["Львів", "Київ"])</code>: чи є значення у списку</li>
-<li><code>df["price"].between(100, 200)</code>: чи лежить між межами, обидві входять</li>
-<li><code>df["name"].str.contains("Apple")</code>: чи є текст у рядку</li>
-<li><code>df["name"].str.startswith("A")</code>: чи починається рядок з тексту</li>
-<li><code>df["price"].isna()</code>: чи значення пропущене</li>
+<li><code>df["city"].isin(["Львів", "Київ"])</code>: місто є у списку</li>
+<li><code>df["price"].between(100, 200)</code>: ціна від 100 до 200, обидва числа підходять</li>
+<li><code>df["name"].str.contains("Apple")</code>: у назві є це слово</li>
+<li><code>df["name"].str.startswith("A")</code>: назва починається з цієї літери</li>
+<li><code>df["price"].isna()</code>: ціни немає, клітинка порожня</li>
 </ul>
 <figure data-visual="checks"></figure>
-<p>Аксесор <code>.str</code> відкриває для колонки ті самі методи, що й у звичайних рядків: <code>.str.lower()</code>, <code>.str.strip()</code>, <code>.str.replace(...)</code>.</p>
-<p>Відібрані рядки, з якими далі працюють як з окремою таблицею, копіюють: <code>kyiv = df[df["city"] == "Київ"].copy()</code>. Тоді нова колонка в <code>kyiv</code> не чіпає <code>df</code>. Перейменовує колонки <code>df.rename(columns={"salary": "pay"})</code>.</p>`,
+<p>Команди для тексту ти вже знаєш. Щоб застосувати їх до всієї колонки, перед ними пишуть <code>.str</code>: <code>.str.lower()</code>, <code>.str.strip()</code>, <code>.str.replace(...)</code>.</p>
+<p>Якщо з відібраними рядками працюватимеш далі, зроби копію: <code>kyiv = df[df["city"] == "Київ"].copy()</code>. Тоді зміни в <code>kyiv</code> не зачеплять <code>df</code>. Перейменувати колонку: <code>df.rename(columns={"salary": "pay"})</code>.</p>`,
       visuals: {
         columns: { kind: 'frames', setup: 'import pandas as pd\ndf = pd.DataFrame({"name": ["Олена", "Петро", "Ірина"], "city": ["Київ", "Львів", "Київ"], "salary": [120, 90, 150]})', from: ['df'], ops: ['df["city"]', 'df[["city", "salary"]]'] },
         filter: {
@@ -359,19 +358,18 @@ print(len(df[df["salary"] >= 50000]))`,
     {
       id: 'l6-3',
       title: 'GroupBy та агрегації',
-      what: `Групування складає рядки в купки за спільною ознакою і рахує для кожної підсумок: суму, середнє, кількість.`,
-      where: `виручка за магазинами, середній чек за каналами, кількість звернень на кожного оператора, середня оцінка за класами. Чуєш у питанні «по кожному», отже потрібен <code>groupby</code>.`,
-      theory: `<p><code>df.groupby("city")</code> ділить рядки на групи за значенням колонки. Далі обирають, що рахувати і як: <code>df.groupby("city")["salary"].mean()</code> дає середню зарплату для кожного міста.</p>
-<p>Підсумки по групі:</p>
+      intro: 'Групування відповідає на питання зі словами «по кожному»: скільки продав кожен магазин, який середній чек у кожному місті. Рядки розкладаються на купки, і для кожної рахується свій підсумок.',
+      theory: `<p><code>df.groupby("city")</code> складає в одну купку рядки з однаковим містом. Далі кажуть, яку колонку рахувати і як: <code>df.groupby("city")["salary"].mean()</code> дає середню зарплату в кожному місті.</p>
+<p>Що можна порахувати в кожній купці (такі підсумки ще називають агрегаціями):</p>
 <ul>
 <li><code>.sum()</code>: сума, <code>.mean()</code>: середнє, <code>.min()</code> і <code>.max()</code>: найменше і найбільше</li>
-<li><code>.count()</code>: скільки заповнених значень, пропуски не рахує</li>
-<li><code>.size()</code>: скільки рядків у групі разом із пропусками, колонку обирати не треба: <code>df.groupby("city").size()</code></li>
-<li><code>.std()</code>: стандартне відхилення, розкид довкола середнього</li>
-<li><code>.agg(["sum", "mean", "count"])</code>: кілька підсумків одразу, кожен стає колонкою</li>
+<li><code>.count()</code>: скільки заповнених клітинок, порожні не рахує</li>
+<li><code>.size()</code>: скільки всього рядків, разом із порожніми. Колонку вибирати не треба: <code>df.groupby("city").size()</code></li>
+<li><code>.std()</code>: стандартне відхилення, наскільки числа далекі від середнього</li>
+<li><code>.agg(["sum", "mean", "count"])</code>: кілька підсумків одразу, кожен в окремій колонці</li>
 </ul>
 <figure data-visual="groups"></figure>
-<p>За кількома колонками групують списком: <code>df.groupby(["year", "region"])["sales"].sum()</code>. У результаті в кожного рядка два підписи, рік і регіон.</p>
+<p>Можна ділити одразу за двома ознаками, тоді їх пишуть списком: <code>df.groupby(["year", "region"])["sales"].sum()</code>. Вийде окреме число на кожну пару «рік і регіон».</p>
 <figure data-visual="twokeys"></figure>`,
       visuals: {
         groups: {
@@ -520,23 +518,22 @@ print(df.groupby("type")["value"].agg(["sum","mean"]))`,
     {
       id: 'l6-4',
       title: 'Сортування, merge, очищення',
-      what: `Дані рідко лежать в одній готовій таблиці. Тут дії, що збирають її докупи: впорядкувати рядки, приєднати другу таблицю за спільною колонкою, прибрати пропуски й повтори.`,
-      where: `замовлення лежать в одній системі, імена клієнтів в іншій, і <code>merge</code> з'єднує їх за номером клієнта, як VLOOKUP в Excel. Сортування дає десятку найкращих товарів чи найбільших боржників.`,
-      theory: `<p><strong>Сортування</strong>: <code>df.sort_values("salary")</code> за зростанням, <code>df.sort_values("salary", ascending=False)</code> за спаданням. За кількома колонками: <code>df.sort_values(["a", "b"], ascending=[True, False])</code>.</p>
+      intro: `Потрібні дані рідко лежать в одній таблиці. Замовлення в одному файлі, імена клієнтів в іншому. Тут навчишся з'єднувати таблиці за спільною колонкою (в Excel це VLOOKUP), сортувати, прибирати порожнє і повтори.`,
+      theory: `<p><strong>Сортування</strong>: <code>df.sort_values("salary")</code> від меншого до більшого, <code>df.sort_values("salary", ascending=False)</code> від більшого до меншого. Спершу за однією колонкою, потім за іншою: <code>df.sort_values(["a", "b"], ascending=[True, False])</code>.</p>
 <figure data-visual="sort"></figure>
-<p><strong>Об'єднання таблиць</strong>: <code>pd.merge(df1, df2, on="id")</code> з'єднує рядки, де значення <code>id</code> збігаються. Аргумент <code>how</code> каже, що робити з рядками без пари:</p>
+<p><strong>З'єднати дві таблиці</strong>: <code>pd.merge(df1, df2, on="id")</code> ставить поруч рядки з однаковим <code>id</code>. Буває, що пари немає: клієнт є, а замовлень у нього нема. Що робити з такими рядками, каже <code>how</code>:</p>
 <ul>
-<li><code>how="inner"</code>: лишити тільки збіги, так працює за замовчуванням</li>
-<li><code>how="left"</code>: усі рядки першої таблиці, <code>how="right"</code>: усі рядки другої</li>
-<li><code>how="outer"</code>: усі рядки обох. Де пари немає, стоять пропуски</li>
+<li><code>how="inner"</code>: викинути їх, лишити тільки пари. Так буде, якщо <code>how</code> не писати</li>
+<li><code>how="left"</code>: лишити всі рядки першої таблиці, <code>how="right"</code>: усі рядки другої</li>
+<li><code>how="outer"</code>: лишити все з обох. Де пари нема, клітинка порожня</li>
 </ul>
 <figure data-visual="merge"></figure>
-<p>Коли таблиці мають ті самі колонки (січень і лютий, магазин і сайт), їх ставлять одну під одною: <code>pd.concat([jan, feb], ignore_index=True)</code>. <code>ignore_index=True</code> нумерує рядки заново.</p>
+<p><strong>Поставити одну під одною</strong>: якщо колонки однакові, наприклад продажі за січень і за лютий, пишуть <code>pd.concat([jan, feb], ignore_index=True)</code>. З <code>ignore_index=True</code> рядки нумеруються заново.</p>
 <figure data-visual="concat"></figure>
-<p><strong>Пропуски</strong> (<code>NaN</code>, у коді це <code>np.nan</code>): <code>.isna()</code> показує, де вони, <code>.dropna()</code> прибирає рядки з пропусками, <code>.fillna(0)</code> підставляє значення.</p>
+<p><strong>Порожні клітинки</strong> (<code>NaN</code>, у коді <code>np.nan</code>): <code>.isna()</code> показує, де вони, <code>.dropna()</code> викидає рядки з ними, <code>.fillna(0)</code> ставить туди нуль чи інше значення.</p>
 <figure data-visual="gaps"></figure>
-<p><strong>Повтори</strong>: <code>.unique()</code> дає список різних значень, <code>.nunique()</code> їхню кількість, <code>df.drop_duplicates()</code> прибирає рядки, що повністю повторюються.</p>
-<p>Усі ці методи повертають нову таблицю, тому результат присвоюють: <code>df = df.dropna()</code>.</p>`,
+<p><strong>Повтори</strong>: <code>.unique()</code> показує різні значення по одному разу, <code>.nunique()</code> каже, скільки їх, <code>df.drop_duplicates()</code> прибирає однакові рядки.</p>
+<p>Кожна з цих команд дає нову таблицю, а стара не міняється. Тому результат записують назад: <code>df = df.dropna()</code>.</p>`,
       visuals: {
         sort: {
           kind: 'frames',

@@ -9,7 +9,7 @@ export function stepId(task, index) {
 }
 
 /** Теорія уроку разом зі вступом: що це простими словами і де таке трапляється в житті. */
-export const theoryHtml = ({ what, where, theory }) => `<p>${what}</p>\n<p><strong>Де в житті</strong>: ${where}</p>\n${theory}`;
+export const theoryHtml = ({ intro, theory }) => `<p>${intro}</p>\n${theory}`;
 
 export function buildCatalog({ modules, levels }) {
   const lessons = [];

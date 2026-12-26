@@ -709,7 +709,7 @@ expect(OUTPUT.strip() != "", "Виведи region_share")`,
 <p>Відсортуй за <code>avg_check</code> від більшого до меншого і виведи.</p>`,
           starter: `# region_stats = ...
 `,
-          hint: 'groupby з agg і іменованими агрегатами дає кілька колонок за раз. Для різних клієнтів потрібна не кількість рядків, а кількість унікальних значень.',
+          hint: 'groupby з agg дає кілька колонок за раз. Для різних клієнтів рахуй не рядки, а різні значення.',
           solution: `region_stats = df.groupby("region").agg(
     orders=("order_id", "count"),
     clients=("client_id", "nunique"),

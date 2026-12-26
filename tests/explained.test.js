@@ -115,7 +115,7 @@ describe('тема не з\'являється до уроку, який її п
       const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
       const drawn = Object.values(lesson.visuals ?? {}).flatMap(({ kind, setup, code, title, rows, ...shown }) => [title ?? code ?? '', ...(rows ?? []).map(([label]) => label), ...strings(shown)]);
       const texts = [
-        lesson.what,
+        lesson.intro,
         lesson.theory,
         ...drawn,
         ...lesson.examples.map((e) => e.code),

@@ -62,7 +62,7 @@ del rng, SIZES, PROMO, STAY, FMT, events, users, uid, ev, spelling`,
   steps: [
     {
       title: 'Платежі з трьох платформ',
-      task: `<p>Прочитай <code>EVENTS_CSV</code> і залиш лише платежі: тип події <code>payment</code> записаний з різним регістром і пробілами, а <code>trial_start</code> платежем не є. Створи DataFrame <code>pay</code> з колонками <code>user_id</code>, <code>platform</code>, <code>ts</code>, де <code>ts</code> це дата й час платежу.</p>
+      task: `<p>Прочитай <code>EVENTS_CSV</code> і залиш лише платежі: тип події <code>payment</code> записаний по-різному, з великими літерами й пробілами, а <code>trial_start</code> платежем не є. Створи DataFrame <code>pay</code> з колонками <code>user_id</code>, <code>platform</code>, <code>ts</code>, де <code>ts</code> це дата й час платежу.</p>
 <p>Кожна платформа пише дату у своєму форматі: подивись на рядки web, android та ios і визнач формат кожної. Один формат для всіх тут не спрацює, а автоматичне вгадування мовчки переплутає день і місяць там, де обидва не більші за 12. Повтори рядків поки не чіпай. Виведи кількість платежів, найранішу й найпізнішу дату.</p>`,
       starter: `ev = pd.read_csv(io.StringIO(EVENTS_CSV))
 print(ev.head(10))
@@ -70,7 +70,7 @@ print(ev["event"].unique())
 
 # pay = ...
 `,
-      hint: 'Спершу нормалізуй event через .str.strip().str.lower(). Потім для кожної платформи окремо застосуй pd.to_datetime з явним format до її рядків; результати, складені через pd.concat, вирівнюються за індексом і лягають назад у свої рядки.',
+      hint: 'Спершу почисти event через .str.strip().str.lower(). Потім для кожної платформи окремо застосуй pd.to_datetime з явним format до її рядків; результати, складені через pd.concat, вирівнюються за індексом і лягають назад у свої рядки.',
       solution: `ev = pd.read_csv(io.StringIO(EVENTS_CSV))
 ev["event"] = ev["event"].str.strip().str.lower()
 pay = ev[ev["event"] == "payment"].copy()
@@ -124,7 +124,7 @@ clean = need("clean", pd.DataFrame)
 for c in ["user_id", "channel", "is_test"]:
     expect(c in users.columns, f"У users має бути колонка {c}")
 expect(pd.api.types.is_integer_dtype(users["user_id"]), f"user_id у users має бути цілим, як у подіях, а зараз {users['user_id'].dtype}")
-expect(set(users["channel"]) == {"organic", "referral", "promo"}, f"Канали мають бути organic, referral, promo без пробілів і в нижньому регістрі, а зараз {sorted(set(users['channel']))}")
+expect(set(users["channel"]) == {"organic", "referral", "promo"}, f"Канали мають бути organic, referral, promo без пробілів і малими літерами, а зараз {sorted(set(users['channel']))}")
 test_ids = {int(u["client"][3:]) for u in json.loads(USERS_JSON) if u["email"].endswith("@test.local")}
 expect(set(users.loc[users["is_test"].astype(bool), "user_id"]) == test_ids, f"is_test має позначати {len(test_ids)} акаунти з поштою на @test.local")
 expect("channel" in clean.columns and clean["channel"].notna().all(), "До clean додай канал клієнта з users")
@@ -272,7 +272,7 @@ const abcxyz = {
   question: 'Які товари тримають виручку, а які пора прибрати з полиці?',
   skills: ['узгодження джерел', 'concat', 'ABC/XYZ', 'twinx', 'crosstab'],
   story: `<p>Мережа магазинів чаю й кави «Листок» перед плануванням закупівель на 2026 рік хоче знати, які товари тримають виручку і чий попит можна прогнозувати. Закупівельник просить два списки: що замовляти автоматично за графіком і що переглянути або прибрати.</p>
-<p>Продажі 2025 року лежать у двох системах. Інтернет-магазин (<code>ONLINE_CSV</code>) вивантажує через крапку з комою, з українськими назвами колонок, артикулами в різному регістрі з пробілами і сумою виду <code>"26 035,80 грн"</code>. Каси магазинів (<code>SHOPS_CSV</code>) знають товар лише за числовим кодом і пишуть виручку в копійках. Зв'язок артикула і коду, а також назви товарів лежать у довіднику <code>CATALOG</code>.</p>
+<p>Продажі 2025 року лежать у двох системах. Інтернет-магазин (<code>ONLINE_CSV</code>) вивантажує через крапку з комою, з українськими назвами колонок, артикулами, записаними то великими, то малими літерами, з пробілами, і сумою виду <code>"26 035,80 грн"</code>. Каси магазинів (<code>SHOPS_CSV</code>) знають товар лише за числовим кодом і пишуть виручку в копійках. Зв'язок артикула і коду, а також назви товарів лежать у довіднику <code>CATALOG</code>.</p>
 <p>Метод: ABC ділить товари за внеском у виручку, XYZ за стабільністю місячного попиту. Перетин AX це основа асортименту з передбачуваним попитом, CZ це кандидати на перегляд.</p>`,
   setup: `import io
 import numpy as np
@@ -349,7 +349,7 @@ print(len(online), round(online["revenue"].sum(), 2))`,
 expect(sorted(online.columns) == ["channel", "date", "qty", "revenue", "sku"], f"У online мають бути рівно колонки date, sku, qty, revenue, channel, а зараз {list(online.columns)}")
 expect(pd.api.types.is_datetime64_any_dtype(online["date"]), f"date має бути датою, а зараз {online['date'].dtype}")
 expect(online["date"].dt.month.nunique() == 12, "Дати мають покривати 12 місяців 2025 року: перевір формат день.місяць.рік")
-expect(set(online["sku"]) <= set(CATALOG["sku"]), "Артикули мають збігатися з довідником: прибери пробіли і переведи у верхній регістр")
+expect(set(online["sku"]) <= set(CATALOG["sku"]), "Артикули мають збігатися з довідником: прибери пробіли і зроби літери великими")
 expect(pd.api.types.is_numeric_dtype(online["revenue"]), f"revenue має бути числом, а зараз {online['revenue'].dtype}")
 rows = ONLINE_CSV.splitlines()[1:]
 expect(len(online) == len(rows), f"У online мають бути всі {len(rows)} рядків вивантаження, а зараз {len(online)}")
@@ -710,7 +710,7 @@ expect(np.allclose(daily["z"].to_numpy(float), ((daily["total"] - m) / s).to_num
     },
     {
       title: 'Позначення аномалій',
-      task: `<p>На вході <code>daily</code> з колонкою <code>z</code>. Додай булеву колонку <code>anomaly</code>: модуль <code>z</code> більший за 3. Створи DataFrame <code>anomalies</code>: лише аномальні дні в порядку дат, з колонками <code>total</code>, <code>mean</code>, <code>z</code>, <code>effect</code> (<code>total - mean</code>, гривні) і <code>kind</code>: <code>"сплеск"</code> для z більше 0 і <code>"провал"</code> для z менше 0. Виведи <code>anomalies</code>, числа округли до 1 знака.</p>`,
+      task: `<p>На вході <code>daily</code> з колонкою <code>z</code>. Додай колонку <code>anomaly</code>: <code>True</code>, якщо <code>z</code> без мінуса більше за 3, інакше <code>False</code>. Створи DataFrame <code>anomalies</code>: лише аномальні дні в порядку дат, з колонками <code>total</code>, <code>mean</code>, <code>z</code>, <code>effect</code> (<code>total - mean</code>, гривні) і <code>kind</code>: <code>"сплеск"</code> для z більше 0 і <code>"провал"</code> для z менше 0. Виведи <code>anomalies</code>, числа округли до 1 знака.</p>`,
       starter: `# daily["anomaly"] = ...
 `,
       hint: 'Порівняння з NaN дає False, тож дні без даних у аномалії не потраплять самі. Тип аномалії за знаком z зручно задати через np.where.',
@@ -721,7 +721,7 @@ anomalies["kind"] = np.where(anomalies["z"] > 0, "сплеск", "провал")
 print(anomalies.round(1))`,
       check: `daily = need("daily", pd.DataFrame)
 anomalies = need("anomalies", pd.DataFrame)
-expect("anomaly" in daily.columns and pd.api.types.is_bool_dtype(daily["anomaly"]), "У daily має бути булева колонка anomaly")
+expect("anomaly" in daily.columns and pd.api.types.is_bool_dtype(daily["anomaly"]), "У daily має бути колонка anomaly з True і False")
 ref = daily["z"].abs() > 3
 expect((daily["anomaly"] == ref).all(), "anomaly: True, якщо модуль z більший за 3")
 for c in ["total", "mean", "z", "effect", "kind"]:

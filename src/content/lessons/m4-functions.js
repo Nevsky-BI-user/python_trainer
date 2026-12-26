@@ -5,22 +5,21 @@ export default {
     {
       id: 'l4-1',
       title: 'Створення функцій',
-      what: `Функція це рецепт з іменем: один раз описуєш дії, а далі лише називаєш її і даєш свої дані.`,
-      where: `розрахунок податку, знижки чи доставки пишуть один раз і викликають усюди. Змінилась ставка: правиш одну функцію, і всі звіти рахують по-новому. <code>print</code> і <code>len</code> теж функції, лише написані до тебе.`,
-      theory: `<p>Створюють функцію через <code>def</code>, результат повертає <code>return</code>: <code>def double(x): return x * 2</code>. Без <code>return</code> функція повертає <code>None</code>.</p>
+      intro: 'Функція це рецепт з іменем. Один раз описуєш, як рахувати знижку, а далі лише називаєш рецепт і даєш йому ціну. Змінилось правило: правиш одне місце, і всюди рахується по-новому.',
+      theory: `<p>Починають зі слова <code>def</code>, далі ім'я і в дужках те, що функція отримує. Слово <code>return</code> каже, що повернути, тобто віддати назад: <code>def double(x): return x * 2</code>. Немає <code>return</code>: функція віддає <code>None</code>, тобто нічого.</p>
 <figure data-visual="parts"></figure>
-<p>Рядок у потрійних лапках одразу під <code>def</code> описує, що функція робить (docstring).</p>
+<p>Одразу під <code>def</code> можна написати пояснення для людини в потрійних лапках. Його називають docstring.</p>
 <figure data-visual="call"></figure>
-<p>Аргументи:</p>
+<p>Дати функції дані можна по-різному:</p>
 <ul>
 <li>За порядком: <code>discount_price(1000, 0.25)</code></li>
 <li>За іменем: <code>discount_price(1000, discount=0.5)</code></li>
-<li>Зі значенням за замовчуванням: у <code>def f(x, y=10):</code> аргумент <code>y</code> можна не передавати</li>
-<li><code>*nums</code>: збирає будь-яку кількість аргументів у кортеж. <code>f(1, 2, 3)</code> всередині дає <code>nums = (1, 2, 3)</code></li>
-<li><code>**fields</code>: збирає іменовані аргументи у словник. <code>f(name="Іван")</code> всередині дає <code>fields = {"name": "Іван"}</code></li>
+<li>Із запасним значенням: у <code>def f(x, y=10):</code> можна не писати <code>y</code>, тоді він дорівнює 10</li>
+<li><code>*nums</code>: приймає скільки завгодно значень і складає їх у кортеж. <code>f(1, 2, 3)</code> всередині дає <code>nums = (1, 2, 3)</code></li>
+<li><code>**fields</code>: приймає значення з іменами і складає їх у словник. <code>f(name="Іван")</code> всередині дає <code>fields = {"name": "Іван"}</code></li>
 </ul>
 <figure data-visual="args"></figure>
-<p>Кілька значень повертають через кому, разом це кортеж. Його одразу розпаковують: <code>lo, hi = min_max(nums)</code>.</p>`,
+<p>Функція може віддати одразу кілька значень, через кому. Їх так само одразу кладуть у кілька змінних: <code>lo, hi = min_max(nums)</code>.</p>`,
       visuals: {
         parts: { kind: 'parts', setup: 'def double(x):\n    return x * 2', code: 'def double(x):\n    return x * 2', parts: [['def', 'створює функцію'], ['double', 'ім\'я, за яким її викликають'], ['x', 'аргумент: значення дають під час виклику'], ['return', 'віддає результат туди, звідки викликали'], ['x * 2', 'що саме віддати']] },
         call: { kind: 'trace', code: `def double(x):
@@ -166,7 +165,7 @@ print(safe_div(10, 2))
 print(safe_div(10, 0))`,
         },
         {
-          task: 'Функція <code>average(*nums)</code> приймає довільну кількість чисел і повертає середнє. Виклич з average(2, 4, 6, 8).',
+          task: 'Функція <code>average(*nums)</code> приймає скільки завгодно чисел і повертає середнє. Виклич з average(2, 4, 6, 8).',
           starter: `def average(*nums):
     pass
 print(average(2, 4, 6, 8))
@@ -182,21 +181,20 @@ print(average(2, 4, 6, 8))`,
     {
       id: 'l4-2',
       title: 'Lambda, map, filter',
-      what: `Lambda це маленька функція на один раз, без імені. Її передають іншій функції, щоб пояснити, за чим сортувати, що лишити чи як перетворити.`,
-      where: `кнопки «за ціною» і «за рейтингом» в інтернет-магазині: товари ті самі, міняється лише правило сортування. У таблицях так задають разове правило для колонки.`,
-      theory: `<p>Запис: <code>lambda x: x * 2</code>. До двокрапки аргументи, після неї результат, <code>return</code> не пишуть.</p>
+      intro: 'Lambda це маленька функція на один раз, без імені. Вона потрібна, коли іншій функції треба пояснити правило. Наприклад, ті самі товари сортують то за ціною, то за рейтингом: міняється лише це правило.',
+      theory: `<p>Запис: <code>lambda x: x * 2</code>. Ліворуч від двокрапки те, що функція отримує, праворуч те, що віддає. Слово <code>return</code> не пишуть.</p>
 <figure data-visual="parts"></figure>
-<p>Функції, яким її передають:</p>
+<p>Кому дають таке правило:</p>
 <ul>
-<li><code>map(функція, список)</code>: застосовує функцію до кожного елемента. <code>list(map(len, ["ab", "c"]))</code> дає <code>[2, 1]</code></li>
-<li><code>filter(функція, список)</code>: лишає елементи, для яких функція повертає <code>True</code>. <code>list(filter(lambda x: x &gt; 1, [1, 2, 3]))</code> дає <code>[2, 3]</code></li>
-<li><code>sorted(список, key=функція)</code>: сортує за тим, що повертає функція. <code>sorted(["ccc", "a", "bb"], key=len)</code> дає <code>["a", "bb", "ccc"]</code></li>
-<li><code>min(список, key=функція)</code> і <code>max(список, key=функція)</code>: елемент з найменшим чи найбільшим значенням функції. <code>max(["a", "bbb", "cc"], key=len)</code> дає <code>"bbb"</code>. Для словника <code>max(prices, key=prices.get)</code> дає ключ, у якого найбільше значення</li>
+<li><code>map(функція, список)</code>: робить те саме з кожним елементом. <code>list(map(len, ["ab", "c"]))</code> дає <code>[2, 1]</code></li>
+<li><code>filter(функція, список)</code>: лишає елементи, для яких відповідь <code>True</code>. <code>list(filter(lambda x: x &gt; 1, [1, 2, 3]))</code> дає <code>[2, 3]</code></li>
+<li><code>sorted(список, key=функція)</code>: сортує за тим, що дає правило. <code>sorted(["ccc", "a", "bb"], key=len)</code> дає <code>["a", "bb", "ccc"]</code>, від найкоротшого слова</li>
+<li><code>min(список, key=функція)</code> і <code>max(список, key=функція)</code>: елемент, у якого правило дає найменше чи найбільше. <code>max(["a", "bbb", "cc"], key=len)</code> дає <code>"bbb"</code>. Для словника <code>max(prices, key=prices.get)</code> дає ключ з найбільшим значенням</li>
 </ul>
-<p>Готову функцію передають за іменем, без дужок: <code>key=len</code>. З <code>key=str.lower</code> слова сортуються без огляду на великі й малі літери.</p>
+<p>Якщо потрібна функція вже є, дають її ім'я без дужок: <code>key=len</code>. З <code>key=str.lower</code> великі й малі літери при сортуванні вважаються однаковими.</p>
 <figure data-visual="apply"></figure>
-<p><code>map</code> і <code>filter</code> повертають не список, а заготовку, що рахує елементи на вимогу, тому їх загортають у <code>list(...)</code>.</p>
-<p>Список словників сортують за полем: <code>key=lambda e: e["salary"]</code>. Список кортежів за другим елементом: <code>key=lambda x: x[1]</code>. Дві ознаки пишуть у дужках: <code>key=lambda x: (-x[1], x[0])</code> ставить більші числа вперед (мінус перевертає порядок), а за рівних чисел упорядковує за назвою.</p>
+<p><code>map</code> і <code>filter</code> рахують елементи по одному, лише коли їх просять. Щоб отримати все одразу, їх загортають у <code>list(...)</code>.</p>
+<p>Список словників сортують за полем: <code>key=lambda e: e["salary"]</code>. Список кортежів за другим елементом: <code>key=lambda x: x[1]</code>. Якщо правил два, їх беруть у дужки: <code>key=lambda x: (-x[1], x[0])</code>. Спершу порівнюються числа, і мінус ставить більші вперед. Якщо числа однакові, вирішує назва.</p>
 <figure data-visual="key"></figure>`,
       visuals: {
         parts: { kind: 'parts', code: 'lambda x: x * 2', parts: [['lambda', 'функція без імені'], ['x', 'аргумент'], ['x * 2', 'результат, return не пишуть']] },
@@ -327,23 +325,22 @@ print(max(d, key=d.get))`,
     {
       id: 'l4-3',
       title: 'Помилки: try і except',
-      what: `Помилка зупиняє програму на тому рядку, де сталася. <code>try</code> і <code>except</code> дають запасний план: не вдалося, зроби інше і йди далі.`,
-      where: `у файлі на тисячу рядків три зіпсовані, а звіт потрібен сьогодні. Банкомат на неправильний PIN показує повідомлення, а не вимикається. Нічне завантаження пропускає битий запис і пише його в журнал.`,
-      theory: `<p>Дію, яка може не вдатися, пишуть під <code>try:</code>, запасну під <code>except</code> з назвою помилки. Якщо помилки немає, <code>except</code> пропускається. Якщо вона сталася, Python кидає решту рядків <code>try</code> і переходить в <code>except</code>.</p>
+      intro: 'Помилка зупиняє програму на тому рядку, де сталася. Але часом це не привід усе кидати: у файлі тисяча рядків, і лише три з них зіпсовані. <code>try</code> і <code>except</code> кажуть програмі, що робити, коли не вийшло, і вона йде далі.',
+      theory: `<p>Під <code>try:</code> пишуть те, що може не вийти. Під <code>except</code> з назвою помилки пишуть запасний план. Усе вийшло: запасний план не потрібен, Python його пропускає. Сталася помилка: Python кидає решту рядків під <code>try</code> і переходить до запасного плану.</p>
 <figure data-visual="fail"></figure>
-<p>Назва помилки стоїть в останньому рядку повідомлення про неї. Найчастіші:</p>
+<p>Назва помилки стоїть в останньому рядку повідомлення. Найчастіші:</p>
 <ul>
-<li><code>ValueError</code>: значення не підходить, <code>int("три")</code></li>
+<li><code>ValueError</code>: значення не годиться, <code>int("три")</code></li>
 <li><code>KeyError</code>: у словнику немає такого ключа</li>
 <li><code>IndexError</code>: у списку немає такого номера</li>
-<li><code>TypeError</code>: типи не поєднуються, <code>"5" + 1</code></li>
+<li><code>TypeError</code>: такі типи не можна поєднати, <code>"5" + 1</code></li>
 <li><code>ZeroDivisionError</code>: ділення на нуль</li>
 </ul>
-<p>У циклі <code>try</code> ставлять усередину: тоді один зіпсований рядок не зупиняє решту.</p>
+<p>У циклі <code>try</code> пишуть усередині. Тоді зіпсований рядок пропускається, а решта рахується далі.</p>
 <figure data-visual="loop"></figure>
-<p>Текст помилки дає <code>except ValueError as exc:</code>, далі <code>str(exc)</code>.</p>
-<p>Функція може підняти помилку сама: <code>raise ValueError("ціна має бути більше 0")</code>. Так вона каже, що дані не годяться, а що з цим робити, вирішує той, хто її викликав.</p>
-<p>Назву помилки вказуй завжди. Порожній <code>except:</code> ловить усе підряд, і твоя одруківка в коді теж пройде непоміченою.</p>`,
+<p>Щоб прочитати, що саме сталося, помилці дають ім'я: <code>except ValueError as exc:</code>. Тоді <code>str(exc)</code> це її текст.</p>
+<p>Функція може й сама сказати «так не можна»: <code>raise ValueError("ціна має бути більше 0")</code>. Вона зупиниться з цією помилкою, а що робити далі, вирішить той, хто її викликав.</p>
+<p>Назву помилки пиши завжди. Порожній <code>except:</code> ховає все підряд, і власну одруківку в коді ти теж не побачиш.</p>`,
       visuals: {
         fail: { kind: 'trace', code: `raw = "три"
 try:
@@ -493,23 +490,22 @@ except ValueError as exc:
     {
       id: 'l4-4',
       title: 'Дати і готові лічильники',
-      what: `Разом з Python приходить набір готових інструментів, їх треба лише підключити. Тут два, без яких не обходиться жоден звіт: <code>datetime</code> працює з датами, <code>collections</code> рахує й групує.`,
-      where: `скільки днів до дедлайну, на скільки хвилин запізнився кур'єр, у який день тижня більше замовлень, які три скарги трапляються найчастіше.`,
+      intro: 'Разом з Python ти отримуєш набори готових інструментів, їх треба лише підключити. Візьмемо два. <code>datetime</code> рахує з датами: скільки днів до дедлайну, який це день тижня. <code>collections</code> рахує, чого скільки, і розкладає по групах.',
       theory: `<p>Інструмент підключають на початку коду: <code>from datetime import datetime</code> означає «з набору <code>datetime</code> візьми <code>datetime</code>».</p>
-<p><strong>Дата з тексту</strong>: <code>datetime.strptime(текст, шаблон)</code>. У шаблоні <code>%d</code> день, <code>%m</code> місяць, <code>%Y</code> рік, <code>%H</code> години, <code>%M</code> хвилини. Якщо текст не схожий на шаблон або такого дня немає, буде <code>ValueError</code>.</p>
+<p><strong>Дата з тексту</strong>. Для програми <code>"05.03.2026"</code> це просто текст. Датою його робить <code>datetime.strptime(текст, шаблон)</code>, а шаблон каже, що де стоїть: <code>%d</code> день, <code>%m</code> місяць, <code>%Y</code> рік, <code>%H</code> години, <code>%M</code> хвилини. Текст не схожий на шаблон або такого дня немає: буде <code>ValueError</code>.</p>
 <figure data-visual="parse"></figure>
 <p>Що вміє дата <code>d</code>:</p>
 <ul>
 <li><code>d.year</code>, <code>d.month</code>, <code>d.day</code>, <code>d.hour</code>: її частини, <code>d.date()</code>: сама дата без часу</li>
 <li><code>d.weekday()</code>: номер дня тижня, 0 понеділок, 6 неділя</li>
-<li><code>d.strftime("%d.%m.%Y")</code>: назад у текст за шаблоном</li>
-<li><code>d2 - d1</code>: проміжок. <code>(d2 - d1).days</code> дні, <code>(d2 - d1).total_seconds() / 60</code> хвилини</li>
+<li><code>d.strftime("%d.%m.%Y")</code>: робить з дати текст, шаблон той самий</li>
+<li><code>d2 - d1</code>: скільки минуло між датами. <code>(d2 - d1).days</code> у днях, <code>(d2 - d1).total_seconds() / 60</code> у хвилинах</li>
 <li><code>d + timedelta(days=7)</code>: дата через тиждень, <code>timedelta</code> підключають з того самого набору</li>
 </ul>
 <figure data-visual="dates"></figure>
-<p><strong>Counter</strong> рахує, чого скільки, одним викликом: <code>Counter(words)</code>. Це той самий словник, що й у підрахунку через <code>.get</code>, але для незнайомого ключа він сам дає 0. <code>.most_common(2)</code> повертає дві найчастіші пари (значення, кількість).</p>
+<p><strong>Counter</strong> рахує, чого скільки, однією командою: <code>Counter(words)</code>. Вийде словник: слово і скільки разів воно трапилось. Якщо слова немає, він дає 0, а не помилку. <code>.most_common(2)</code> дає дві найчастіші пари.</p>
 <figure data-visual="counter"></figure>
-<p><strong>defaultdict</strong>: словник, у якому нове місце вже чимось заповнено. <code>defaultdict(float)</code> починає з 0.0, <code>defaultdict(int)</code> з 0, <code>defaultdict(list)</code> з порожнього списку. Тому можна одразу писати <code>totals[city] += amount</code> чи <code>groups[city].append(name)</code>.</p>`,
+<p><strong>defaultdict</strong> це словник, який сам заводить новий ключ. <code>defaultdict(float)</code> починає з 0.0, <code>defaultdict(int)</code> з 0, <code>defaultdict(list)</code> з порожнього списку. Тому перевіряти, чи є ключ, не треба, одразу пишуть <code>totals[city] += amount</code> чи <code>groups[city].append(name)</code>.</p>`,
       visuals: {
         parse: { kind: 'parts', setup: 'from datetime import datetime', code: 'datetime.strptime("28.06.2026", "%d.%m.%Y")', parts: [['"28.06.2026"', 'текст з датою'], ['%d', 'спершу день'], ['.', 'крапка, як у тексті'], ['%m', 'місяць'], ['%Y', 'рік з чотирьох цифр']], result: true },
         dates: { kind: 'flow', stack: true, setup: 'from datetime import datetime, timedelta\nd = datetime(2026, 6, 28)', rows: [['d', 'd.weekday()'], ['d', 'd.strftime("%Y-%m")'], ['d', '(d - datetime(2026, 6, 1)).days'], ['d', 'd + timedelta(days=7)']] },
