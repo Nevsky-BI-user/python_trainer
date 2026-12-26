@@ -3,11 +3,11 @@ import { h } from './dom.js';
 import { icon } from './icons.js';
 import { createEditor, highlightedBlock, markLines } from './editor.js';
 import { renderResult, renderPending, renderInfra } from './result.js';
-import { createAssistant } from './assistant.js';
 import { createSteps } from './steps.js';
 import { describeAttempt } from '../core/assistant.js';
 import { judge } from '../core/evaluate.js';
 
+/** Готові питання асистенту, поки розмова порожня. */
 const PROMPTS = ['З чого почати?', 'Що не так у моєму коді?', 'Поясни помилку', 'Дай ще одну підказку'];
 
 /**
@@ -18,11 +18,11 @@ const PROMPTS = ['З чого почати?', 'Що не так у моєму к
  *   badge: підпис картки («Вправа 2», «Крок 3 з 5»),
  *   title: необов'язкова назва (для кроків),
  *   payload: (code) => корисне навантаження для запуску,
- *   context: () => опис уроку чи задачі для асистента,
+ *   about: { name, title, text }: місце для асистента, «Вправа 2», «Про вправу 2» і умова,
  *   onPassed: () => void (після зарахування),
  * }
  */
-export function createExercise(ctx, { id, item, badge, title = null, payload, context, onPassed }) {
+export function createExercise(ctx, { id, item, badge, title = null, payload, about, onPassed }) {
   const { store, runner } = ctx;
   const done = () => store.isDone(id);
   const blocks = payload('').prelude;
@@ -58,12 +58,7 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, co
   );
   const steps = createSteps({ runner, code: () => editor.getValue(), prelude: blocks, mark: (lines) => editor.markStep(lines) });
 
-  const assistant = createAssistant({
-    id,
-    context,
-    attempt: () => describeAttempt({ code: editor.getValue(), last }),
-    prompts: PROMPTS,
-  });
+  const askBtn = ctx.assistant && h('button', { class: 'btn ghost ask-btn', type: 'button', title: 'Запитати асистента' }, icon('chat'), h('span', {}, 'Запитати'));
 
   const card = h(
     'section',
@@ -71,13 +66,13 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, co
     h('header', { class: 'card-head' }, h('span', { class: 'badge' }, badge), title ? h('h3', { class: 'card-title' }, title) : null, h('span', { class: 'card-spacer' }), state),
     h('div', { class: 'prose task-text', html: item.task }),
     h('div', { class: 'editor-shell' }, host),
-    h('div', { class: 'actions' }, runBtn, checkBtn, steps.btn, h('span', { class: 'actions-spacer' }), assistant.btn, hintBtn, solBtn, resetBtn),
+    h('div', { class: 'actions' }, runBtn, checkBtn, steps.btn, h('span', { class: 'actions-spacer' }), askBtn, hintBtn, solBtn, resetBtn),
     steps.box,
     hintBox,
     solBox,
     result,
-    assistant.box,
   );
+  const place = { name: about.name, title: about.title, el: card, about: about.text, state: () => describeAttempt({ code: editor.getValue(), last }), prompts: PROMPTS };
 
   const editor = createEditor(host, {
     doc: store.getCode(id) ?? item.starter,
@@ -142,6 +137,7 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, co
 
   runBtn.addEventListener('click', () => execute('run'));
   checkBtn.addEventListener('click', () => execute('check'));
+  askBtn?.addEventListener('click', () => ctx.assistant.ask(place));
   hintBtn?.addEventListener('click', () => toggle(hintBtn, hintBox));
   solBtn.addEventListener('click', () => toggle(solBtn, solBox));
   insertBtn.addEventListener('click', () => {
@@ -160,9 +156,7 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, co
   return {
     el: card,
     editor,
-    destroy() {
-      assistant.destroy();
-      editor.view.destroy();
-    },
+    place,
+    destroy: () => editor.view.destroy(),
   };
 }

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHandler } from '../scripts/assistant/server.mjs';
 import { MODEL } from '../scripts/assistant/config.mjs';
-import { ask, assistantReady, describeAttempt, exerciseContext, questionText, stepContext } from '../src/core/assistant.js';
+import { ask, assistantReady, courseContext, describeAttempt, exerciseAbout, lessonContext, questionText, stepAbout, taskContext } from '../src/core/assistant.js';
 import { parseInline, parseMarkdown } from '../src/core/markdown.js';
 import { buildCatalog } from '../src/core/catalog.js';
 import { loadContent } from '../scripts/lib/load-content.mjs';
@@ -112,21 +112,31 @@ describe('сервер асистента', () => {
 /* ---------- Що бачить асистент ---------- */
 
 describe('контекст асистента', () => {
-  it('вправа: теорія, умова й еталон саме цієї вправи', () => {
+  it('урок: теорія без малюнків спільна, умова й еталон лише своєї вправи', () => {
     const entry = catalog.lessonById.get('l1-2');
-    const text = exerciseContext(entry, 1);
-    expect(text).toContain(entry.lesson.theory.replace(/<figure[^>]*><\/figure>\n?/g, ''));
-    expect(text).not.toContain('<figure');
-    expect(text).toContain(entry.lesson.exercises[1].solution);
-    expect(text).not.toContain(entry.lesson.exercises[2].task);
+    const page = lessonContext(entry);
+    expect(page).toContain(entry.lesson.theory.replace(/<figure[^>]*><\/figure>\n?/g, ''));
+    expect(page).not.toContain('<figure');
+    expect(page).not.toContain(entry.lesson.exercises[1].task);
+    const about = exerciseAbout(entry, 1);
+    expect(about).toContain(entry.lesson.exercises[1].solution);
+    expect(about).not.toContain(entry.lesson.exercises[2].task);
   });
 
   it('крок задачі: дані й попередні кроки є, наступних немає', () => {
     const entry = catalog.tasks.find((t) => t.task.setup && t.task.steps.length > 2);
     const { setup, steps } = entry.task;
-    const text = stepContext(entry, 1);
-    for (const part of [setup, steps[0].solution, steps[1].solution]) expect(text).toContain(part.trimEnd());
+    expect(taskContext(entry)).toContain(setup.trimEnd());
+    const text = stepAbout(entry, 1);
+    for (const part of [steps[0].solution, steps[1].solution]) expect(text).toContain(part.trimEnd());
     expect(text).not.toContain(steps[2].task);
+  });
+
+  it('огляд: усі уроки й задачі з виконаним', () => {
+    const [first] = catalog.lessons;
+    const text = courseContext(catalog, (id) => id === first.itemIds[0]);
+    expect(text).toContain(`${first.number} ${first.lesson.title}: виконано 1 з ${first.itemIds.length}`);
+    expect(text.match(/^- /gm)).toHaveLength(catalog.lessons.length + catalog.tasks.length);
   });
 
   it('спроба: код, помилка і чи змінився код після запуску', () => {
@@ -138,9 +148,20 @@ describe('контекст асистента', () => {
     expect(describeAttempt({ code: 'x = 1', last: { code: 'print(x)', result, verdict: null } })).toContain('до останніх правок');
   });
 
-  it('незмінений код удруге не надсилається', () => {
-    expect(questionText('чому?', 'КОД', null)).toContain('КОД');
-    expect(questionText('а далі?', 'КОД', 'КОД')).not.toContain('КОД');
+  it('питання несе місце і стан, удруге лише те, що змінилось', () => {
+    const two = { place: 'Вправа 2', about: 'УМОВА', state: 'КОД' };
+    const three = { place: 'Вправа 3', about: 'ІНША', state: 'КОД 3' };
+    const first = questionText('чому?', two);
+    for (const part of ['УМОВА', 'КОД', 'Питання: чому?']) expect(first).toContain(part);
+    expect(questionText('а далі?', two, [two])).not.toMatch(/УМОВА|КОД/);
+    const edited = questionText('а так?', { ...two, state: 'НОВИЙ' }, [two]);
+    expect(edited).toContain('НОВИЙ');
+    expect(edited).not.toContain('УМОВА');
+    const back = questionText('повернімось', two, [two, three]);
+    expect(back).toContain('знову тут: Вправа 2');
+    expect(back).toContain('КОД');
+    expect(back).not.toContain('УМОВА');
+    expect(questionText('що таке цикл?', { place: 'Курс' })).toBe('що таке цикл?');
   });
 });
 

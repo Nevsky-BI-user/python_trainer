@@ -1,7 +1,6 @@
 // Сторінка уроку: теорія, приклади з живим запуском, вправи.
-import { h } from '../dom.js';
+import { h, seenPart } from '../dom.js';
 import { highlightedBlock, markLines } from '../editor.js';
-import { createAssistant } from '../assistant.js';
 import { createExercise } from '../exercise.js';
 import { createSteps } from '../steps.js';
 import { mountVisuals } from '../visuals.js';
@@ -10,7 +9,7 @@ import { button, exerciseStrip, pageHead, pager } from '../parts.js';
 import { lessonHref } from '../router.js';
 import { exercisePayload } from '../../core/evaluate.js';
 import { exerciseId } from '../../core/catalog.js';
-import { exerciseContext, lessonContext } from '../../core/assistant.js';
+import { describeScreen, exerciseAbout, lessonContext } from '../../core/assistant.js';
 
 const PROMPTS = ['Поясни простішими словами', 'Покажи ще приклад', 'Де це стане в пригоді?'];
 
@@ -35,23 +34,26 @@ export function lessonView(ctx, route) {
       item,
       badge: `Вправа ${i + 1}`,
       payload: (code) => exercisePayload(item, code),
-      context: () => exerciseContext(entry, i),
+      about: { name: `Вправа ${i + 1}`, title: `Про вправу ${i + 1}`, text: exerciseAbout(entry, i) },
       onPassed: (first) => {
         if (first && entry.itemIds.every(store.isDone)) ctx.toast(`Урок ${number} пройдено`);
       },
     }),
   );
 
-  const assistant = createAssistant({ id: lesson.id, context: () => lessonContext(entry), prompts: PROMPTS });
-
   const theory = h('section', { class: 'prose theory', html: lesson.theory });
   mountVisuals(theory, lesson);
+  const reading = {
+    name: 'Теорія',
+    title: 'Про теорію',
+    state: () => describeScreen([...theory.children, ...examples.map((e) => e.el)].filter((el) => seenPart(el) > 0).map((el) => el.innerText.trim())),
+    prompts: PROMPTS,
+  };
 
   const el = h(
     'article',
     { class: 'page lesson' },
     theory,
-    assistant.btn && h('div', { class: 'theory-ask' }, assistant.btn, assistant.box),
     examples.length ? h('h2', { class: 'section-title' }, 'Приклади') : null,
     examples.map((e) => e.el),
     exercises.length ? h('h2', { class: 'section-title' }, 'Вправи') : null,
@@ -68,10 +70,10 @@ export function lessonView(ctx, route) {
     head,
     title: `${number} ${lesson.title}`,
     update: (r) => r.name === 'lesson' && r.id === lesson.id,
+    assistant: { id: lesson.id, context: () => lessonContext(entry), places: () => [reading, ...exercises.map((e) => e.place)] },
     anchorId: (r) => (r.anchor ? `${lesson.id}/${r.anchor}` : null),
     destroy() {
       unsubscribe();
-      assistant.destroy();
       examples.forEach((e) => e.destroy());
       exercises.forEach((e) => e.destroy());
     },

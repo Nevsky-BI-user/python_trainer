@@ -1,4 +1,4 @@
-// Розмова з асистентом без інтерфейсу: що він знає про сторінку, як виглядає питання,
+// Розмова з асистентом без інтерфейсу: що він знає про сторінку і місце на ній, як виглядає питання,
 // як читається відповідь сервера (scripts/assistant/server.mjs).
 
 const OUTPUT_LIMIT = 6000;
@@ -8,7 +8,7 @@ export class AssistantError extends Error {}
 const STALE = 'Працює стара версія тренажера, без асистента. Відкрий тренажер з ярлика ще раз: він оновиться сам.';
 const OFFLINE = 'Сервер тренажера не відповідає. Запусти тренажер з ярлика ще раз.';
 
-/* ---------- Контекст сторінки ---------- */
+/* ---------- Сторінка: спільна для всієї розмови ---------- */
 
 const section = (title, body) => (body === null || body === undefined || body === '' ? null : `## ${title}\n${body}`);
 const code = (text) => `\`\`\`python\n${text.trimEnd()}\n\`\`\``;
@@ -22,23 +22,47 @@ export function lessonContext({ lesson, module, number }) {
   );
 }
 
-export function exerciseContext(entry, index) {
-  return join(lessonContext(entry), section(`Вправа ${index + 1}, її зараз розв'язує учень`, item(entry.lesson.exercises[index])));
-}
-
-/** Попередні кроки входять еталонами: саме вони виконуються перед кодом учня. */
-export function stepContext({ task, level, number }, index) {
-  const step = task.steps[index];
+export function taskContext({ task, level, number }) {
   return join(
-    `Задача ${number} «${task.title}», рівень «${level.title}».`,
+    `Задача ${number} «${task.title}», рівень «${level.title}», кроків: ${task.steps.length}.`,
     section('Історія', task.story),
     task.setup && section('Дані задачі, вже виконані перед кодом учня', code(task.setup)),
+  );
+}
+
+export const sandboxContext = () => 'Пісочниця: вільний код учня без умови і без перевірки.';
+
+/** Огляд курсу: які є уроки й задачі і що вже зроблено. */
+export function courseContext(catalog, isDone) {
+  const list = (entries, title) =>
+    entries
+      .map((e) => {
+        const { done, total } = catalog.count(e.itemIds, isDone);
+        return `- ${e.number} ${title(e)}${total ? `: виконано ${done} з ${total}` : ''}`;
+      })
+      .join('\n');
+  return join(
+    'Огляд тренажера: конкретний урок не відкрито.',
+    section('Уроки', list(catalog.lessons, (e) => e.lesson.title)),
+    section('Практикум: задачі', list(catalog.tasks, (e) => e.task.title)),
+  );
+}
+
+/* ---------- Місце на сторінці: до нього стосується питання ---------- */
+
+export const exerciseAbout = ({ lesson }, index) => section(`Вправа ${index + 1}, її зараз розв'язує учень`, item(lesson.exercises[index]));
+
+/** Попередні кроки входять еталонами: саме вони виконуються перед кодом учня. */
+export function stepAbout({ task }, index) {
+  const step = task.steps[index];
+  return join(
     task.steps.slice(0, index).map((s, i) => section(`Крок ${i + 1} «${s.title}», вже виконаний`, code(s.solution))),
     section(`Крок ${index + 1} з ${task.steps.length} «${step.title}», його зараз розв'язує учень`, item(step)),
   );
 }
 
-export const sandboxContext = () => 'Пісочниця: вільний код учня без умови і без перевірки.';
+/** Шматок теорії перед очима: з ним «що це?» і «поясни простіше» мають зміст. */
+export const describeScreen = (texts) => (texts.length ? `Зараз на екрані в учня:\n${clip(texts.join('\n'))}` : null);
 
 function item({ task, starter, solution, expected, check, hint }) {
   return join(
@@ -80,10 +104,17 @@ function clip(text) {
   return t.length > OUTPUT_LIMIT ? `${t.slice(0, OUTPUT_LIMIT)}\n(далі обрізано)` : t;
 }
 
-/** Повідомлення учня: стан коду додається, лише коли змінився з минулого питання. */
-export function questionText(question, attempt, previousAttempt) {
-  if (!attempt) return question;
-  return join(attempt === previousAttempt ? 'Код і результат ті самі, що й у минулому питанні.' : attempt, `Питання: ${question}`);
+/**
+ * Повідомлення учня: питання разом з тим, що в нього перед очима.
+ * now: { place, about, state }: назва місця, його умова, код із запуском або видимий текст.
+ * earlier: ті самі поля минулих питань розмови; удруге надсилається лише те, що змінилось.
+ */
+export function questionText(question, { place, about = null, state = null }, earlier = []) {
+  const last = earlier.at(-1);
+  const same = last?.place === place;
+  const where = same ? null : earlier.some((m) => m.place === place) ? `Учень знову тут: ${place}.` : about;
+  const now = same && state && last.state === state ? 'Екран, код і результат ті самі, що й у минулому питанні.' : state;
+  return where || now ? join(where, now, `Питання: ${question}`) : question;
 }
 
 /* ---------- Сервер ---------- */

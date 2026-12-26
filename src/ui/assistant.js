@@ -1,12 +1,13 @@
-// Асистент: кнопка і розмова під карткою вправи, теорією уроку чи пісочницею.
-// Розмови живуть, поки відкрита вкладка; сервер і ключ: scripts/assistant/.
-import { fill, h } from './dom.js';
+// Асистент: стовпчик праворуч, що відкривається кнопкою в шапці з будь-якої сторінки (Ctrl+I) або
+// кнопкою «Запитати» у вправі. Питання стосується місця, яке зараз перед очима.
+// Розмова своя на кожну сторінку і живе, поки відкрита вкладка; сервер і ключ: scripts/assistant/.
+import { fill, h, seenPart } from './dom.js';
 import { icon } from './icons.js';
 import { renderInline, renderMarkdown } from './markdown.js';
 import { button } from './parts.js';
 import { AssistantError, ask, assistantReady, questionText } from '../core/assistant.js';
 
-// На GitHub Pages сервера з ключем немає, тому немає і кнопки.
+// На GitHub Pages сервера з ключем немає, тому немає і кнопок.
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const NO_KEY = 'Ключа Claude API ще немає. Відкрий PowerShell у теці тренажера і виконай `npm run key`.';
 const STOPPED = {
@@ -14,50 +15,60 @@ const STOPPED = {
   refusal: 'Claude не відповідає на це питання. Спробуй поставити його інакше.',
 };
 
-/** Розмови за ідентифікатором місця: [{ role, content, question?, attempt? }]. */
-const threads = new Map();
-
 /**
- * id: місце розмови; context: () => текст про сторінку; attempt: () => стан коду учня або null;
- * prompts: готові питання для порожньої розмови.
- * Повертає { btn, box, destroy }; btn і box дорівнюють null там, де сервера немає.
+ * btn: кнопка в шапці, panel: порожній <aside>, main: сторінка, onOpen: () => void.
+ * Повертає null там, де сервера немає, інакше { show(page), ask(place), close() }.
+ *
+ * page: { id, context: () => текст про сторінку, places: () => [place] }, перше місце типове.
+ * place: { name, title, el, about, state: () => текст, prompts }: назва («Вправа 2»), підпис панелі
+ * («Про вправу 2»), картка на сторінці або нічого, умова, код чи видимий текст, готові питання.
  */
-export function createAssistant({ id, context, attempt = () => null, prompts }) {
-  if (!LOCAL) return { btn: null, box: null, destroy() {} };
+export function createAssistant({ btn, panel, main, onOpen }) {
+  if (!LOCAL) return null;
 
-  if (!threads.has(id)) threads.set(id, []);
-  const thread = threads.get(id);
-  let controller = null;
+  const talks = new Map(); // id сторінки → { thread, log, controller, problem, unsent, top }
+  let page = null;
+  let talk = null;
+  let place = null; // місце, показане в підписі
+  let touched = null; // вправа, до якої перейшли, де клацали чи писали
+  let keyProblem = null;
+  let returnTo = null;
 
-  const btn = button('chat', 'Асистент', 'ghost ask-btn', { 'aria-expanded': 'false', title: 'Асистент' });
-  const log = h('div', { class: 'chat-log', role: 'log', tabindex: '0', 'aria-label': 'Розмова з асистентом' });
-  const chips = h(
-    'div',
-    { class: 'chat-prompts' },
-    prompts.map((text) => h('button', { class: 'btn small', type: 'button', onclick: () => send(text) }, text)),
-  );
+  const title = h('h2', { class: 'chat-title' });
+  const clearBtn = button('reset', null, 'ghost icon-only', { title: 'Нова розмова', 'aria-label': 'Нова розмова' });
+  const closeBtn = button('close', null, 'ghost icon-only', { title: 'Закрити (Esc)', 'aria-label': 'Закрити асистента' });
+  const chips = h('div', { class: 'chat-prompts' });
   const note = h('p', { class: 'chat-note', role: 'status', hidden: true });
   const input = h('textarea', { class: 'chat-input', rows: '1', placeholder: 'Твоє питання', 'aria-label': 'Питання до асистента' });
-  const clearBtn = button('reset', null, 'ghost icon-only', { title: 'Нова розмова', 'aria-label': 'Нова розмова' });
   const sendBtn = h('button', { class: 'btn primary icon-only', type: 'submit' });
-  const form = h('form', { class: 'chat-form' }, input, clearBtn, sendBtn);
-  const box = h('div', { class: 'reveal assistant', hidden: true }, log, chips, note, form);
+  const form = h('form', { class: 'chat-form' }, input, sendBtn);
+  const slot = h('div', { class: 'chat-slot' });
+  panel.append(h('header', { class: 'chat-head' }, title, clearBtn, closeBtn), slot, h('div', { class: 'chat-foot' }, chips, note, form));
+  btn.append(icon('chat'), h('span', {}, 'Асистент'));
+  btn.hidden = false;
 
-  const say = (text) => {
-    note.hidden = !text;
-    fill(note, text ? renderInline(text) : null);
-  };
+  /* ---------- Стан панелі ---------- */
+
+  function talkOf(id) {
+    if (!talks.has(id)) {
+      const log = h('div', { class: 'chat-log', role: 'log', tabindex: '0', 'aria-label': 'Розмова з асистентом' });
+      talks.set(id, { thread: [], log, controller: null, problem: null, unsent: '', top: 0 });
+    }
+    return talks.get(id);
+  }
 
   function sync() {
-    const busy = controller !== null;
-    const label = busy ? 'Зупинити' : 'Надіслати';
-    log.hidden = !thread.length;
-    log.setAttribute('aria-busy', String(busy));
+    const { thread, log, controller, problem } = talk;
+    const label = controller ? 'Зупинити' : 'Надіслати';
+    const text = problem ?? keyProblem;
+    log.setAttribute('aria-busy', String(controller !== null));
     chips.hidden = thread.length > 0;
-    clearBtn.disabled = busy || !thread.length;
+    clearBtn.disabled = controller !== null || !thread.length;
+    note.hidden = !text;
+    fill(note, text ? renderInline(text) : null);
     sendBtn.title = label;
     sendBtn.setAttribute('aria-label', label);
-    sendBtn.replaceChildren(icon(busy ? 'stop' : 'send'));
+    sendBtn.replaceChildren(icon(controller ? 'stop' : 'send'));
   }
 
   function grow() {
@@ -65,27 +76,51 @@ export function createAssistant({ id, context, attempt = () => null, prompts }) 
     input.style.height = `${input.scrollHeight + 2}px`;
   }
 
-  const questionEl = (text) => h('p', { class: 'chat-question' }, text);
-  const answerEl = (...content) => h('div', { class: 'chat-answer prose' }, content);
+  /** Вправа, з якою щойно працювали, поки її видно; інакше та, до якої догорнули; інакше типове місце. */
+  function findPlace() {
+    const places = page.places();
+    if (touched && places.includes(touched) && seenPart(touched.el) > 1 / 3) return touched;
+    const line = window.innerHeight * 0.45;
+    return places.findLast((p) => p.el && p.el.getBoundingClientRect().top <= line) ?? places[0];
+  }
+
+  function syncPlace() {
+    if (panel.hidden) return;
+    const now = findPlace();
+    if (now === place) return;
+    place = now;
+    title.textContent = place.title;
+    fill(chips, place.prompts.map((text) => h('button', { class: 'btn small', type: 'button', onclick: () => send(text) }, text)));
+  }
+
+  /* ---------- Розмова ---------- */
 
   async function send(text) {
     const question = text.trim();
-    if (!question || controller) return;
-    controller = new AbortController();
-    const { signal } = controller;
-    const state = attempt();
-    const previous = thread.findLast((m) => m.attempt)?.attempt;
-    thread.push({ role: 'user', question, attempt: state, content: questionText(question, state, previous) });
-    say(null);
+    const t = talk;
+    if (!question || t.controller) return;
+    t.controller = new AbortController();
+    const { signal } = t.controller;
+    const { name, about, state } = findPlace();
+    const now = { place: name, about, state: state?.() ?? null };
+    const earlier = t.thread.filter((m) => m.role === 'user');
+    const elsewhere = name !== (earlier.at(-1)?.place ?? page.places()[0].name);
+    t.thread.push({ role: 'user', content: questionText(question, now, earlier), place: name, state: now.state });
+    const request = { context: page.context(), messages: t.thread.map(({ role, content }) => ({ role, content })) };
+    t.problem = null;
 
-    const asked = questionEl(question);
-    const answer = answerEl(h('div', { class: 'result-pending' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Думаю'));
-    log.append(asked, answer);
+    const asked = h('div', { class: 'chat-question' }, elsewhere ? h('span', { class: 'chat-place' }, name) : null, h('p', {}, question));
+    const answer = h('div', { class: 'chat-answer prose' }, h('div', { class: 'result-pending' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Думаю'));
+    t.log.querySelector('.chat-answer:last-child')?.style.removeProperty('min-height');
+    t.log.append(asked, answer);
     input.value = '';
-    sync();
     grow();
+    sync();
     // Питання стає вгорі, відповідь друкується під ним: читати можна одразу, текст не тікає.
-    log.scrollTop = asked.offsetTop;
+    const style = getComputedStyle(t.log);
+    const free = t.log.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.rowGap) - asked.offsetHeight;
+    answer.style.minHeight = `${Math.max(0, Math.floor(free))}px`;
+    t.log.scrollTop = asked.offsetTop - parseFloat(style.paddingTop);
 
     let reply = '';
     let frame = 0;
@@ -93,63 +128,112 @@ export function createAssistant({ id, context, attempt = () => null, prompts }) 
       frame = 0;
       fill(answer, renderMarkdown(reply));
     };
-    let problem = null;
     try {
-      const stop = await ask(
-        { context: context(), messages: thread.map(({ role, content }) => ({ role, content })) },
-        {
-          signal,
-          onText(chunk) {
-            reply += chunk;
-            frame ||= requestAnimationFrame(paint);
-          },
+      const stop = await ask(request, {
+        signal,
+        onText(chunk) {
+          reply += chunk;
+          frame ||= requestAnimationFrame(paint);
         },
-      );
-      problem = STOPPED[stop] ?? null;
+      });
+      t.problem = STOPPED[stop] ?? null;
       if (stop === 'refusal') reply = '';
-      else if (!reply.trim()) problem = 'Відповідь порожня. Спитай ще раз.';
+      else if (!reply.trim()) t.problem = 'Відповідь порожня. Спитай ще раз.';
     } catch (err) {
-      if (!signal.aborted) problem = err instanceof AssistantError ? err.message : `Асистент не відповів: ${err.message}`;
+      if (!signal.aborted) t.problem = err instanceof AssistantError ? err.message : `Асистент не відповів: ${err.message}`;
     }
     cancelAnimationFrame(frame);
-    controller = null;
+    t.controller = null;
 
     if (reply.trim()) {
-      thread.push({ role: 'assistant', content: reply });
+      t.thread.push({ role: 'assistant', content: reply });
       paint();
     } else {
       // Без відповіді питання повертається в поле, щоб не набирати його вдруге.
-      thread.pop();
+      t.thread.pop();
       asked.remove();
       answer.remove();
-      input.value ||= question;
-      grow();
+      t.unsent = question;
     }
-    say(problem);
+    if (t === talk) restoreUnsent();
     sync();
+  }
+
+  function restoreUnsent() {
+    if (talk.unsent && !input.value) input.value = talk.unsent;
+    talk.unsent = '';
+    if (!panel.hidden) grow();
   }
 
   async function checkKey() {
     try {
-      say((await assistantReady()) ? null : NO_KEY);
+      keyProblem = (await assistantReady()) ? null : NO_KEY;
     } catch (err) {
-      say(err.message);
+      keyProblem = err.message;
     }
+    sync();
   }
 
-  btn.addEventListener('click', () => {
-    const open = box.hidden;
-    box.hidden = !open;
+  /* ---------- Відкрити, закрити ---------- */
+
+  /** Поруч із панеллю текст вужчий і перетікає: рядок, який читали, лишається на місці. */
+  function keepReading(change) {
+    const { left, width } = main.getBoundingClientRect();
+    const from = document.querySelector('.topbar').getBoundingClientRect().bottom + 8;
+    let block = null;
+    for (let y = from; !block && window.scrollY > 0 && y < window.innerHeight; y += 16) {
+      block = document.elementFromPoint(left + width / 2, y)?.closest('.theory > *, .card > *, .page > *');
+    }
+    const before = block?.getBoundingClientRect().top;
+    change();
+    if (block) window.scrollBy(0, block.getBoundingClientRect().top - before);
+  }
+
+  function setOpen(open) {
+    if (open === !panel.hidden) return;
+    keepReading(() => {
+      panel.hidden = !open;
+      document.documentElement.classList.toggle('chat-open', open);
+    });
     btn.setAttribute('aria-expanded', String(open));
     btn.classList.toggle('is-on', open);
     if (!open) return;
+    onOpen();
+    place = null;
+    talk.log.scrollTop = talk.top;
     checkKey();
+  }
+
+  function open() {
+    if (!panel.contains(document.activeElement)) returnTo = document.activeElement;
+    setOpen(true);
+    syncPlace();
     grow();
+    input.focus({ preventScroll: true });
+  }
+
+  function close() {
+    if (panel.hidden) return;
+    const back = panel.contains(document.activeElement) || document.activeElement === btn;
+    talk.top = talk.log.scrollTop;
+    setOpen(false);
+    if (back) (returnTo?.isConnected && returnTo !== document.body ? returnTo : btn).focus({ preventScroll: true });
+  }
+
+  const toggle = () => (panel.hidden ? open() : close());
+
+  btn.addEventListener('click', toggle);
+  closeBtn.addEventListener('click', close);
+  clearBtn.addEventListener('click', () => {
+    talk.thread.length = 0;
+    talk.log.replaceChildren();
+    talk.problem = null;
+    sync();
     input.focus();
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (controller) controller.abort();
+    if (talk.controller) talk.controller.abort();
     else send(input.value);
   });
   input.addEventListener('input', grow);
@@ -158,15 +242,57 @@ export function createAssistant({ id, context, attempt = () => null, prompts }) 
     e.preventDefault();
     send(input.value);
   });
-  clearBtn.addEventListener('click', () => {
-    thread.length = 0;
-    log.replaceChildren();
-    say(null);
-    sync();
-    input.focus();
+  panel.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !e.isComposing) close();
   });
+  // Раніше за редактор: у ньому Ctrl+I виділяє шматок коду. code, а не key: розкладка може бути українська.
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.code !== 'KeyI' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (panel.hidden || panel.contains(document.activeElement)) toggle();
+      else open();
+    },
+    true,
+  );
 
-  log.append(...thread.map((m) => (m.role === 'user' ? questionEl(m.question) : answerEl(renderMarkdown(m.content)))));
-  sync();
-  return { btn, box, destroy: () => controller?.abort() };
+  const touch = (e) => {
+    touched = page.places().find((p) => p.el?.contains(e.target)) ?? null;
+    syncPlace();
+  };
+  for (const type of ['focusin', 'pointerdown', 'visit']) main.addEventListener(type, touch);
+  let frame = 0;
+  const watch = () => {
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      syncPlace();
+    });
+  };
+  window.addEventListener('scroll', watch, { passive: true });
+  window.addEventListener('resize', watch);
+
+  return {
+    /** Сторінка змінилась: своя розмова, недописане питання лишається в полі. */
+    show(next) {
+      if (talk && !panel.hidden) talk.top = talk.log.scrollTop;
+      page = next;
+      talk = talkOf(page.id);
+      touched = null;
+      place = null;
+      slot.replaceChildren(talk.log);
+      talk.log.scrollTop = talk.top;
+      restoreUnsent();
+      sync();
+      syncPlace();
+    },
+    /** Місце на сторінці змінилось без переходу: інший крок задачі. */
+    refresh: syncPlace,
+    ask(about) {
+      touched = about;
+      open();
+    },
+    close,
+  };
 }

@@ -6,7 +6,7 @@ import { createExercise } from '../exercise.js';
 import { meter, pageHead, pager, progressChip } from '../parts.js';
 import { taskHref } from '../router.js';
 import { stepPayload } from '../../core/evaluate.js';
-import { stepContext } from '../../core/assistant.js';
+import { stepAbout, taskContext } from '../../core/assistant.js';
 
 export function taskView(ctx, route) {
   const { catalog, store, runner } = ctx;
@@ -95,7 +95,7 @@ export function taskView(ctx, route) {
       badge: `Крок ${i + 1} з ${total}`,
       title: step.title,
       payload: (code) => stepPayload(task, i, code),
-      context: () => stepContext(entry, i),
+      about: { name: `Крок ${i + 1}`, title: `Про крок ${i + 1}`, text: stepAbout(entry, i) },
       onPassed: (first) => {
         renderStepper();
         const fresh = stepNav(i);
@@ -137,11 +137,13 @@ export function taskView(ctx, route) {
     el,
     head,
     title: `${number} ${task.title}`,
+    assistant: { id: task.id, context: () => taskContext(entry), places: () => [current.place] },
     update(r) {
       if (r.name !== 'task' || r.id !== task.id) return false;
       const i = parseStep(r.step) ?? stepIndex;
       if (i !== stepIndex) {
         show(i);
+        ctx.assistant?.refresh();
         const top = stepper.getBoundingClientRect().top;
         if (top < 0 || top > window.innerHeight * 0.6) stepper.scrollIntoView({ block: 'start' });
       }
