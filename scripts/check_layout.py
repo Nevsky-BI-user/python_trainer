@@ -13,7 +13,9 @@
   * прокрутка лише там, де вміст справді ширший за блок (смуги прокрутки справжні, не приховані);
   * малюнки теорії (visuals) в усіх уроках: межі, обрізані клітинки, вкладки й кроки без стрибків;
   * проміжні ширини (adaptive): 1100, 900, 768 і 640;
-  * помічники (help): підказка стартового коду, підказка аргументів, панель асистента
+  * заголовок сторінки (head): від 1280 стоїть у шапці на лінії тексту, жодна назва не обрізана,
+    номери вправ ведуть до вправ, «Теорія» вгору; вужче заголовок над текстом;
+  * помічники (help): підказка стартового коду, рядок аргументів унизу редактора, панель асистента
     з підставною відповіддю, до Claude API нічого не надсилається.
 Потім на одній ширині справжній Python: вправа, крок задачі з еталонами
 попередніх, графік matplotlib, пісочниця. Знімки сторінок: .local/layout/.
@@ -37,7 +39,8 @@ SHOTS = ROOT / '.local' / 'layout'
 TOL = 1.0
 # Найбільший проміжок між текстом найдовшої назви і числом: проміжок сітки 10 px плюс запас на ch і округлення.
 SLACK = 24
-PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'help', 'visuals', 'adaptive', 'mobile', 'canary', 'python')
+PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'head', 'help', 'visuals', 'adaptive', 'mobile', 'canary', 'python')
+WIDE = 1280  # від цієї ширини заголовок сторінки стоїть у шапці (main.js)
 ADAPTIVE = (1100, 900, 768, 640)
 PY_TIMEOUT = 240_000
 
@@ -508,6 +511,78 @@ def common_layout(rep, page, w, name):
     rep.add(f'{w} {name}: шапка по центру ряду', probe(page, 'row', '.topbar', ':scope > *', ['center']))
 
 
+def exercise_progress(page):
+    """(виконано, усього) за номерами вправ у заголовку уроку."""
+    return page.locator('.ex-strip .ex-link.is-done').count(), page.locator('.ex-strip .ex-link').count()
+
+
+HEAD = """(wide) => {
+  const q = (s) => document.querySelector(s), R = (el) => el.getBoundingClientRect();
+  const head = q('.page-head'), title = q('.page-title'), page = R(q('.main > .page')), name = title.textContent;
+  const out = [];
+  if (document.querySelectorAll('h1').length !== 1) out.push(`${name}: заголовків h1 ${document.querySelectorAll('h1').length}`);
+  if (Boolean(head.closest('.topbar')) !== wide) out.push(`${name}: заголовок ${wide ? 'не в шапці' : 'у шапці вузького вікна'}`);
+  if (Math.abs(R(head).left - page.left) > 1) out.push(`${name}: заголовок не на лінії тексту, ${R(head).left} і ${page.left}`);
+  if (title.scrollWidth > title.clientWidth) out.push(`${name}: назву обрізано на ${title.scrollWidth - title.clientWidth}px`);
+  if (wide && R(head.lastElementChild).right > R(q('#py-status')).left - 8) out.push(`${name}: заголовок налазить на стан Python`);
+  if (wide && R(head).height > R(q('.topbar')).height) out.push(`${name}: заголовок вищий за шапку`);
+  return out;
+}"""
+
+
+def heads(page, w, routes):
+    """Усі сторінки з найдовшим станом Python у шапці."""
+    problems = []
+    for route in routes:
+        page.evaluate('(r) => { location.hash = r; }', f'#{route}')
+        page.wait_for_timeout(15)
+        page.evaluate("document.querySelector('.py-text').textContent = 'Завантажую matplotlib, numpy, pandas'")
+        problems += page.evaluate(HEAD, w >= WIDE)
+    return {'checks': 5 * len(routes), 'problems': problems}
+
+
+def check_head(rep, browser, base, data, errors):
+    lessons = [l for m in data['modules'] for l in m['lessons']]
+    routes = [f'/lesson/{l["id"]}' for l in lessons] + [f'/task/{t["id"]}' for v in data['levels'] for t in v['tasks']] + ['/sandbox']
+    lesson = max(lessons, key=lambda l: l['exercises'])
+    n = lesson['exercises']
+    ctx = browser.new_context(viewport={'width': WIDE, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
+    try:
+        page = open_page(ctx, base, routes[0], errors)
+        for w in (WIDE, 1440, 1920, WIDE - 1):
+            page.set_viewport_size({'width': w, 'height': 900})
+            page.wait_for_timeout(100)
+            rep.add(f'{w} заголовки: {len(routes)} сторінок', heads(page, w, routes))
+        page.close()
+
+        page = open_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
+        rep.add(f'{WIDE} шапка уроку: один ряд', probe(page, 'row', '.page-head', ':scope > *', ['center']))
+        rep.add(f'{WIDE} шапка уроку: номери вправ', probe(page, 'row', '.ex-strip', '.ex-link, .ex-theory', ['top', 'height']))
+        gap = "(i) => Math.round(document.querySelectorAll('.card.exercise')[i].getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom)"
+        pairs = [('номерів вправ', exercise_progress(page), (0, n))]
+        link = lambda i: page.locator('.ex-link').nth(i)
+        for what, i in (('клік на вправу 2', 1), ('клік на вправу 1', 0)):
+            link(i).click()
+            page.wait_for_timeout(120)
+            pairs.append((f'{what}: картка під шапкою', 0 <= page.evaluate(gap, i) <= 40, True))
+        page.locator('.ex-theory').click()
+        page.wait_for_timeout(120)
+        pairs.append(('«Теорія»: початок сторінки', page.evaluate('scrollY'), 0))
+        link(1).click()
+        page.wait_for_timeout(120)
+        page.evaluate('window.scrollTo(0, 0)')
+        link(1).click()
+        page.wait_for_timeout(120)
+        pairs.append(('повторний клік на ту саму вправу', 0 <= page.evaluate(gap, 1) <= 40, True))
+        page.locator('.head-arrows a').last.click()
+        page.wait_for_timeout(120)
+        pairs.append(('стрілка веде до сусіднього уроку', f'/{lesson["id"]}' not in page.url, True))
+        rep.expect(f'{WIDE} шапка уроку: переходи', pairs)
+        page.close()
+    finally:
+        ctx.close()
+
+
 def merged(*results):
     return {'checks': sum(r['checks'] for r in results), 'problems': [p for r in results for p in r['problems']]}
 
@@ -629,7 +704,7 @@ def check_lesson(rep, ctx, base, w, lesson, errors):
     rep.add(f'{w} {name}: кнопки дій', probe(page, 'row', '.actions', '.btn', ['top', 'height']))
     rep.add(f'{w} {name}: шапки карток', probe(page, 'row', '.card-head', ':scope > *', ['center']))
     rep.add(f'{w} {name}: рядок виводу прикладу', probe(page, 'row', '.example-bar', '.btn', ['top', 'height']))
-    rep.add(f'{w} {name}: шапка сторінки', probe(page, 'row', '.page-meta', ':scope > *', ['center']))
+    rep.add(f'{w} {name}: шапка сторінки', probe(page, 'row', '.page-head', ':scope > *', ['center']))
     rep.add(f'{w} {name}: гортання', probe(page, 'row', '.pager', ':scope > *', ['top', 'height', 'width']))
     rep.add(f'{w} {name}: проміжки між вправами', probe(page, 'gaps', '.main > .page', '.card.exercise'))
     rep.add(f'{w} {name}: проміжки між прикладами', probe(page, 'gaps', '.main > .page', '.example'))
@@ -645,7 +720,7 @@ def check_lesson(rep, ctx, base, w, lesson, errors):
         [
             ('вправ на сторінці', page.locator('.card.exercise').count(), lesson['exercises']),
             ('прикладів на сторінці', page.locator('.example').count(), lesson['examples']),
-            ('чип прогресу', fraction(page.locator('.page-meta .chip-count').inner_text()), (0, lesson['exercises'])),
+            ('номери вправ у шапці', exercise_progress(page), (0, lesson['exercises'])),
         ],
     )
     page.evaluate("document.querySelector('.card.exercise').dataset.probe = 'card'")
@@ -737,31 +812,41 @@ def starter_hint(page, text):
     return {'checks': 3, 'problems': problems}
 
 
-def signature_tip(page, code, name, active):
-    """Набраний код показує підказку: потрібний аргумент виділено, рядок з курсором не закрито."""
-    set_code(page, page.locator('[data-probe=card]'), '')
-    page.keyboard.type(code)
+def signature_line(page, code, name, active):
+    """Набраний код показує виклик у рядку внизу редактора: код відкритий, кнопки на місці."""
+    set_code(page, page.locator('[data-probe=card]'), code[:-1])
+    page.wait_for_timeout(60)
+    before = page.evaluate("document.querySelector('[data-probe=card] .actions').getBoundingClientRect().top + scrollY")
+    page.keyboard.type(code[-1])
     page.wait_for_timeout(80)
     problems = page.evaluate(
-        """([name, active]) => {
-          const tip = document.querySelector('.cm-tooltip.sig');
-          if (!tip) return ['підказки немає'];
+        """([name, active, before]) => {
+          const card = document.querySelector('[data-probe=card]');
+          const dock = card.querySelector('.sig-dock');
+          if (!dock || dock.hidden) return ['підказки немає'];
           const out = [];
-          const text = (sel) => tip.querySelector(sel)?.textContent;
+          const text = (sel) => dock.querySelector(sel)?.textContent;
           if (text('.sig-name') !== name) out.push(`функція ${text('.sig-name')}, очікувано ${name}`);
           if ((text('.sig-param.is-active') || '').replace(/^\\*+|=.*/g, '') !== active) out.push(`виділено ${text('.sig-param.is-active')}, очікувано ${active}`);
           if (!text('.sig-note')) out.push('немає пояснення');
-          const t = tip.getBoundingClientRect();
-          const line = document.querySelector('[data-probe=card] .cm-activeLine').getBoundingClientRect();
-          if (t.bottom > line.top + 1 && t.top < line.bottom - 1) out.push('підказка закриває рядок, який пишуть');
-          if (t.left < 0 || t.right > document.documentElement.clientWidth || t.top < 0) out.push('підказка виходить за вікно');
-          const hit = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
-          if (!hit || !tip.contains(hit)) out.push('підказку чимось закрито або обрізано');
+          const d = dock.getBoundingClientRect();
+          for (const line of card.querySelectorAll('.cm-line')) {
+            const r = line.getBoundingClientRect();
+            if (r.bottom > d.top + 1 && r.top < d.bottom - 1) out.push(`підказка закриває рядок «${line.textContent}»`);
+          }
+          const shell = card.querySelector('.editor-shell').getBoundingClientRect();
+          if (d.left < shell.left || d.right > shell.right || d.bottom > shell.bottom) out.push('підказка поза редактором');
+          for (const el of dock.children) {
+            if (el.scrollWidth > el.clientWidth || el.getBoundingClientRect().height > d.height) out.push(`обрізано: ${el.textContent}`);
+          }
+          const shift = card.querySelector('.actions').getBoundingClientRect().top + scrollY - before;
+          if (Math.abs(shift) > 1) out.push(`кнопки зсунулись на ${shift}px`);
+          if (document.querySelector('.cm-tooltip, .sig-popup')) out.push('над кодом щось спливло');
           return out;
         }""",
-        [name, active],
+        [name, active, before],
     )
-    return {'checks': 6, 'problems': problems}
+    return {'checks': 8, 'problems': problems}
 
 
 def assistant_panel(page, scope):
@@ -794,18 +879,35 @@ def check_help(rep, browser, base, w, lesson, errors, height=900):
     try:
         page, hint = open_help_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
         rep.add(f'{w} підказка стартового коду', starter_hint(page, hint))
-        rep.add(f'{w} підказка аргументів: перший', signature_tip(page, 'print(', 'print', 'args'))
-        rep.add(f'{w} підказка аргументів: за іменем', signature_tip(page, 'nums = [3, 1]\nsorted(nums, reverse=', 'sorted', 'reverse'))
+        for code, fn, active in (
+            ('print(', 'print', 'args'),
+            ('nums = [3, 1]\nsorted(nums, reverse=', 'sorted', 'reverse'),
+            ('import pandas as pd\ndf = pd.DataFrame({"a": [1]})\ndf.rank(method=', 'rank', 'method'),
+            ('import pandas as pd\ndf = pd.DataFrame({"a": [1]})\ndf.pivot_table(values="a", index=', 'pivot_table', 'index'),
+            ('a = 1\nb = 2\nc = 3\nd = 4\ne = 5\nprint(a, b,', 'print', 'args'),
+        ):
+            rep.add(f'{w} підказка аргументів: {fn}, {active}', signature_line(page, code, fn, active))
         shot_view(page, f'{w}-help-signature')
-        gone = []
-        page.keyboard.press('Escape')
-        gone.append(('Esc закриває', page.locator('.cm-tooltip.sig').count(), 0))
-        page.keyboard.press('Control+Shift+Space')
-        gone.append(('Ctrl+Shift+Space відкриває', page.locator('.cm-tooltip.sig').count(), 1))
+        dock = page.locator('[data-probe=card] .sig-dock')
+        set_code(page, page.locator('[data-probe=card]'), 'x = round(2.5, 1)')
+        gone = [('за дужками немає', dock.is_visible(), False)]
+        page.keyboard.press('ArrowLeft')
+        gone.append(('курсор у дужках: є', dock.is_visible(), True))
+        page.keyboard.press('Home')
+        gone.append(('курсор перед викликом: немає', dock.is_visible(), False))
+        page.locator('[data-probe=card] .cm-line span', has_text='round').first.hover()
+        page.wait_for_timeout(400)
+        gone.append(('вказівник на функції: у тому ж рядку', dock.locator('.sig-name').inner_text(), 'round'))
+        gone.append(('вказівник на функції: над кодом нічого', page.locator('.sig-popup, .cm-tooltip').count(), 0))
+        page.mouse.move(2, 2)
+        page.wait_for_timeout(80)
+        gone.append(('вказівник пішов: немає', dock.is_visible(), False))
         page.keyboard.press('End')
-        page.keyboard.type(')')
-        gone.append(('за дужками немає', page.locator('.cm-tooltip.sig').count(), 0))
-        rep.expect(f'{w} підказка аргументів: клавіші', gone)
+        page.keyboard.press('ArrowLeft')
+        page.evaluate('document.activeElement.blur()')
+        page.wait_for_timeout(80)
+        gone.append(('редактор без фокуса: немає', dock.is_visible(), False))
+        rep.expect(f'{w} підказка аргументів: коли видно', gone)
 
         call = page.locator('.example .code-static span[data-at]', has_text=re.compile(r'^(print|type|len)$')).first
         call.hover()
@@ -954,8 +1056,13 @@ def check_canaries(rep, browser, base, lesson, task):
         fake_assistant(ctx, [])
         helpers = [
             ('чужий коментар не зникає', '', lambda p: (set_code(p, p.locator('[data-probe=card]'), 'a = 1\n# мій коментар'), starter_hint(p, '# мій коментар'))[1]),
-            ('підказка закриває рядок', '.cm-tooltip.sig { margin-top: 40px }', lambda p: signature_tip(p, 'print(', 'print', 'args')),
-            ('виділено не той аргумент', '', lambda p: signature_tip(p, 'print(1, sep=', 'print', 'args')),
+            ('підказка закриває рядок', '.sig-dock { height: 125px }', lambda p: signature_line(p, 'print(', 'print', 'args')),
+            ('підказка зсуває кнопки', '.sig-dock { position: static }', lambda p: signature_line(p, 'print(', 'print', 'args')),
+            ('пояснення обрізано', '.sig-dock > .sig-note { max-width: 60px }', lambda p: signature_line(p, 'print(', 'print', 'args')),
+            ('виділено не той аргумент', '', lambda p: signature_line(p, 'print(1, sep=', 'print', 'args')),
+            ('заголовок не на лінії тексту', '.topbar-slot { margin-left: 16px }', lambda p: heads(p, w, [lesson_route])),
+            ('назву в шапці обрізано', '.topbar-slot .page-title { max-width: 60px }', lambda p: heads(p, w, [lesson_route])),
+            ('заголовок налазить на стан Python', '.topbar-slot .ex-strip { min-width: 900px }', lambda p: heads(p, w, [lesson_route])),
             ('поле питання зсунуто', '.chat-form { margin-left: 4px }', None),
             ('кнопка асистента нижча', '.chat-form .btn { height: 30px }', None),
         ]
@@ -1000,7 +1107,7 @@ def check_python(rep, browser, base, data, lesson, task, image_lesson, errors):
             [
                 ('вердикт', verdict, 'verdict ok'),
                 ('штамп картки', c1.locator('.card-state').text_content().strip(), 'Зараховано'),
-                ('чип прогресу', fraction(page.locator('.page-meta .chip-count').inner_text()), (1, lesson['exercises'])),
+                ('номери вправ у шапці', exercise_progress(page), (1, lesson['exercises'])),
             ],
         )
         if lesson['exercises'] > 1:
@@ -1012,7 +1119,7 @@ def check_python(rep, browser, base, data, lesson, task, image_lesson, errors):
                 f'{w} Python: хибна відповідь не зараховується',
                 [
                     ('вердикт', c2.locator('.verdict').get_attribute('class'), 'verdict fail'),
-                    ('чип прогресу не змінився', fraction(page.locator('.page-meta .chip-count').inner_text()), (1, lesson['exercises'])),
+                    ('номери вправ у шапці не змінились', exercise_progress(page), (1, lesson['exercises'])),
                 ],
             )
             if c2.locator('.diff').count():
@@ -1202,6 +1309,9 @@ def main():
                         check_help(rep, browser, base, w, lesson, errors)
                     if want('visuals'):
                         check_visuals(rep, browser, base, w, lessons, errors)
+                if want('head'):
+                    print('Заголовки', flush=True)
+                    check_head(rep, browser, base, data, errors)
                 if want('adaptive'):
                     print('Проміжні ширини', flush=True)
                     check_adaptive(rep, browser, base, lesson, task, errors)

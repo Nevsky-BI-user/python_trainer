@@ -84,7 +84,6 @@ export function sandboxView(ctx) {
   const el = h(
     'article',
     { class: 'page sandbox' },
-    pageHead({ crumbs: [['Огляд', '#/']], title: 'Пісочниця' }),
     h(
       'section',
       { class: 'card exercise' },
@@ -99,6 +98,7 @@ export function sandboxView(ctx) {
   runner.prefetch(editor.getValue());
   return {
     el,
+    head: pageHead({ title: 'Пісочниця' }),
     title: 'Пісочниця',
     destroy() {
       assistant.destroy();

@@ -25,6 +25,7 @@ const scrim = $('scrim');
 const menuBtn = $('menu-btn');
 const themeBtn = $('theme-btn');
 const statusEl = $('py-status');
+const topbarSlot = $('topbar-slot');
 
 const store = createStore();
 const catalog = buildCatalog({ modules, levels });
@@ -120,6 +121,15 @@ const sidebar = createSidebar(sidebarEl, ctx);
 
 let view = null;
 
+// Заголовок сторінки один: на широкому вікні стоїть у шапці, на вужчому над текстом.
+const wide = matchMedia('(min-width: 1280px)');
+function placeHead() {
+  const head = view?.head;
+  topbarSlot.replaceChildren(...(head && wide.matches ? [head] : []));
+  if (head && !wide.matches) view.el.prepend(head);
+}
+wide.addEventListener('change', placeHead);
+
 function build(route) {
   switch (route.name) {
     case 'home':
@@ -142,6 +152,7 @@ function route() {
     view?.destroy?.();
     view = build(r) || notFoundView(ctx);
     main.replaceChildren(view.el);
+    placeHead();
     document.title = `${view.title} · Python тренажер`;
     fresh = true;
   }
