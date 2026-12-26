@@ -5,17 +5,13 @@ export default {
     {
       id: 'l3-1',
       title: 'Умовні оператори',
+      what: `Умовний оператор дає програмі вибір: виконати ці рядки чи інші, залежно від даних.`,
+      where: `знижка за сумою замовлення, «невірний пароль» замість входу, червоний колір для невиконаного плану, попередження, коли товар на складі закінчується.`,
       theory: `<p><code>if</code> виконує блок, коли умова справджується. <code>elif</code> перевіряє наступну умову, якщо попередні не спрацювали, <code>else</code> ловить решту. Виконується лише перший блок, що підійшов, тому порядок умов важливий: найвищий поріг ставлять першим.</p>
 <p>Після умови стоїть двокрапка, а блок пишуть з відступом у 4 пробіли. Відступ це частина синтаксису: за ним Python розуміє, що належить до <code>if</code>. Блоки можна вкладати один в один.</p>
 <figure data-visual="branch"></figure>
 <p>Умови поєднують через <code>and</code>, <code>or</code>, <code>not</code>: <code>if x &gt; 0 and y &gt; 0:</code>. Короткий вибір пишуть в один рядок: <code>value = a if умова else b</code>.</p>
-<p>Для перевірки тексту знадобляться:</p>
-<ul>
-<li><code>рядок.isdigit()</code>: чи складається рядок лише з цифр. <code>"2026".isdigit()</code> дає <code>True</code>, <code>"20 26".isdigit()</code> дає <code>False</code></li>
-<li><code>any(...)</code>: <code>True</code>, якщо хоч один елемент справджується. <code>any([False, True])</code> дає <code>True</code>. Чи є в тексті цифра: <code>any(ch.isdigit() for ch in text)</code>, тут <code>ch</code> по черзі стає кожним символом</li>
-<li><code>all(...)</code>: <code>True</code>, якщо справджуються всі. <code>all([False, True])</code> дає <code>False</code></li>
-</ul>
-<figure data-visual="digits"></figure>`,
+<p>Чи складається рядок лише з цифр, каже <code>рядок.isdigit()</code>: <code>"2026".isdigit()</code> дає <code>True</code>, <code>"20 26".isdigit()</code> дає <code>False</code>.</p>`,
       visuals: {
         branch: { kind: 'branch', name: 'total', values: ['1200', '700', '300'], code: `if total >= 1000:
     discount = 0.1
@@ -23,12 +19,6 @@ elif total >= 500:
     discount = 0.05
 else:
     discount = 0` },
-        digits: {
-          kind: 'rows',
-          setup: 'text = "Код7"',
-          rows: [['ch', 'list(text)'], ['ch.isdigit()', '[ch.isdigit() for ch in text]']],
-          then: ['any(ch.isdigit() for ch in text)', 'all(ch.isdigit() for ch in text)'],
-        },
       },
       examples: [
         {
@@ -92,9 +82,12 @@ print("парне" if n % 2 == 0 else "непарне")`,
 `,
           expected: 'тепло',
           solution: `temp = 22
-if temp < 10: print("холодно")
-elif temp <= 25: print("тепло")
-else: print("спекотно")`,
+if temp < 10:
+    print("холодно")
+elif temp <= 25:
+    print("тепло")
+else:
+    print("спекотно")`,
         },
         {
           task: 'Дано <code>age = 17</code>. Виведи "так" якщо вік від 18 до 65 включно, інакше "ні".',
@@ -112,9 +105,12 @@ print("так" if 18 <= age <= 65 else "ні")`,
 `,
           expected: '2375',
           solution: `amount = 2500
-if amount >= 5000: d = 0.1
-elif amount >= 1000: d = 0.05
-else: d = 0
+if amount >= 5000:
+    d = 0.1
+elif amount >= 1000:
+    d = 0.05
+else:
+    d = 0
 print(int(amount * (1 - d)))`,
         },
         {
@@ -127,21 +123,25 @@ print(int(amount * (1 - d)))`,
 print((year % 4 == 0 and year % 100 != 0) or year % 400 == 0)`,
         },
         {
-          task: 'Дано <code>password = "abc123"</code>. Виведи "сильний" якщо довжина ≥ 8 і є хоча б одна цифра, інакше "слабкий".',
-          starter: `password = "abc123"
+          task: 'Дано <code>password = "12345678"</code>. Виведи "сильний", якщо довжина ≥ 8 і пароль складається не з самих цифр, інакше "слабкий".',
+          starter: `password = "12345678"
 # твій код
 `,
-          expected: 'слабкий',
-          solution: `password = "abc123"
-has_digit = any(ch.isdigit() for ch in password)
-print("сильний" if len(password) >= 8 and has_digit else "слабкий")`,
+          expected: `слабкий`,
+          solution: `password = "12345678"
+if len(password) >= 8 and not password.isdigit():
+    print("сильний")
+else:
+    print("слабкий")`,
         },
       ],
     },
     {
       id: 'l3-2',
       title: 'Цикли for',
-      theory: `<p><code>for x in послідовність:</code> бере елементи по одному, і блок з відступом виконується для кожного. Працює зі списками, рядками, словниками.</p>
+      what: `Цикл повторює ті самі дії для кожного елемента. Для десяти рядків і для мільйона код однаковий.`,
+      where: `надіслати лист кожному клієнту зі списку, обробити всі файли в теці, скласти чеки за день, перевірити кожен рядок вивантаження на помилки.`,
+      theory: `<p><code>for x in послідовність:</code> бере елементи по одному, і блок з відступом виконується для кожного. Працює зі списками, кортежами й рядками.</p>
 <figure data-visual="loop"></figure>
 <p>Що ставлять після <code>in</code>:</p>
 <ul>
@@ -150,6 +150,7 @@ print("сильний" if len(password) >= 8 and has_digit else "слабкий"
 <li><code>enumerate(список, start=1)</code>: пари (номер, елемент), без <code>start</code> лічба з нуля. <code>list(enumerate(["a", "b"]))</code> дає <code>[(0, "a"), (1, "b")]</code></li>
 <li><code>zip(a, b)</code>: пари з двох списків, зупиняється на коротшому. <code>list(zip([1, 2], ["x", "y"]))</code> дає <code>[(1, "x"), (2, "y")]</code></li>
 </ul>
+<p>Пару одразу розкладають на дві змінні: <code>for i, name in enumerate(names):</code>.</p>
 <figure data-visual="sources"></figure>
 <p>Керування циклом: <code>break</code> виходить з нього, <code>continue</code> переходить до наступного елемента.</p>
 <figure data-visual="control"></figure>
@@ -301,9 +302,148 @@ for n in nums:
       ],
     },
     {
+      id: 'l3-dict',
+      title: 'Словник у циклі',
+      what: `Цикл проходить словник пара за парою. Так його друкують, відбирають потрібне і рахують, чого скільки.`,
+      where: `підсумок голосування, кількість замовлень у кожному місті, витрати за категоріями в банківському застосунку, найчастіші слова у відгуках.`,
+      theory: `<p>Метод <code>.items()</code> віддає словник парами (ключ, значення). У циклі кожну пару одразу розкладають на дві змінні: <code>for name, price in prices.items():</code>. Без <code>.items()</code> цикл <code>for name in prices:</code> бере лише ключі.</p>
+<figure data-visual="loop"></figure>
+<p><strong>Порахувати, чого скільки</strong>. Уяви підрахунок бюлетенів на папері: береш бюлетень, шукаєш на аркуші таку відповідь і ставиш біля неї риску. Якщо такої відповіді ще немає, дописуєш її. У коді стос бюлетенів це список <code>words</code>, бюлетень у руці це <code>w</code>, аркуш з рисками це словник <code>counts</code>.</p>
+<p>Перед циклом аркуш чистий: <code>counts = {}</code>. У циклі <code>for w in words:</code> один рядок: <code>counts[w] = counts.get(w, 0) + 1</code>. Скільки рисок уже є (для нового слова 0), плюс одна, і записати назад.</p>
+<figure data-visual="tally"></figure>
+<p>Так само складають суми за містами чи категоріями: замість одиниці додають число, <code>totals[city] = totals.get(city, 0) + amount</code>.</p>
+<p><strong>Рівні колонки у виводі</strong>. У f-рядку після двокрапки можна задати ширину поля: <code>{name:&lt;8}</code> ставить текст ліворуч і добирає пробілами до 8 символів, <code>{price:&gt;6}</code> притискає число праворуч у полі на 6. Кома відділяє тисячі: <code>f"{12500:,}"</code> дає <code>"12,500"</code>. Разом з округленням: <code>{total:&gt;12,.2f}</code>.</p>
+<figure data-visual="columns"></figure>`,
+      visuals: {
+        loop: { kind: 'trace', code: `prices = {"кава": 45, "чай": 30}
+for name, price in prices.items():
+    print(name, price)` },
+        tally: {
+          kind: 'rows',
+          setup: `words = ["так", "ні", "так", "так"]
+counts = {}
+before, after = [], []
+for w in words:
+    before.append(counts.get(w, 0))
+    counts[w] = counts.get(w, 0) + 1
+    after.append(counts[w])`,
+          rows: [['w', 'words'], ['counts.get(w, 0)', 'before'], ['counts[w]', 'after']],
+          then: ['counts'],
+        },
+        columns: { kind: 'parts', setup: 'name, price = "чай", 30', code: 'f"{name:<8}{price:>6}"', parts: [['name', 'що підставити'], ['<', 'притиснути ліворуч'], ['8', 'ширина поля'], ['price', 'що підставити'], ['>', 'притиснути праворуч'], ['6', 'ширина поля']], result: true },
+      },
+      examples: [
+        {
+          code: `prices = {"кава": 45, "чай": 30, "сік": 25}
+for key, value in prices.items():
+    print(f"{key}: {value} грн")
+
+print("Сума:", sum(prices.values()))`,
+          output: `кава: 45 грн
+чай: 30 грн
+сік: 25 грн
+Сума: 100`,
+        },
+        {
+          code: `# Підрахунок частоти
+words = ["sql", "python", "sql", "dax", "python", "sql"]
+counts = {}
+for w in words:
+    counts[w] = counts.get(w, 0) + 1
+print(counts)`,
+          output: `{'sql': 3, 'python': 2, 'dax': 1}`,
+        },
+        {
+          code: `# Сума за кожним містом
+sales = [("Київ", 120), ("Львів", 80), ("Київ", 50)]
+totals = {}
+for city, amount in sales:
+    totals[city] = totals.get(city, 0) + amount
+print(totals)`,
+          output: `{'Київ': 170, 'Львів': 80}`,
+        },
+        {
+          code: `# Рівні колонки: назва ліворуч, число праворуч
+prices = {"кава": 45, "чай": 30, "тістечко": 120}
+for name, price in prices.items():
+    print(f"{name:<10}{price:>6}")
+
+print(f"{1234567.5:,.2f}")`,
+          output: `кава          45
+чай           30
+тістечко     120
+1,234,567.50`,
+        },
+      ],
+      exercises: [
+        {
+          task: 'Дано <code>prices = {"хліб": 32, "сир": 180}</code>. Виведи кожен товар з нового рядка у форматі <code>хліб: 32 грн</code>.',
+          starter: `prices = {"хліб": 32, "сир": 180}
+# твій код
+`,
+          expected: `хліб: 32 грн
+сир: 180 грн`,
+          solution: `prices = {"хліб": 32, "сир": 180}
+for name, price in prices.items():
+    print(f"{name}: {price} грн")`,
+        },
+        {
+          task: 'Дано список <code>["a", "b", "a", "c", "b", "a"]</code>. Підрахуй, скільки разів кожна літера зустрічається. Виведи словник.',
+          starter: `letters = ["a", "b", "a", "c", "b", "a"]
+# твій код
+`,
+          expected: `{'a': 3, 'b': 2, 'c': 1}`,
+          solution: `letters = ["a", "b", "a", "c", "b", "a"]
+counts = {}
+for ch in letters:
+    counts[ch] = counts.get(ch, 0) + 1
+print(counts)`,
+        },
+        {
+          task: 'Дано залишки <code>stock = {"ручка": 12, "зошит": 0, "олівець": 5, "лінійка": 0}</code>. Виведи список товарів, які закінчились.',
+          starter: `stock = {"ручка": 12, "зошит": 0, "олівець": 5, "лінійка": 0}
+# твій код
+`,
+          expected: `['зошит', 'лінійка']`,
+          solution: `stock = {"ручка": 12, "зошит": 0, "олівець": 5, "лінійка": 0}
+empty = []
+for name, qty in stock.items():
+    if qty == 0:
+        empty.append(name)
+print(empty)`,
+        },
+        {
+          task: 'Дано витрати <code>spent = [("їжа", 300), ("таксі", 120), ("їжа", 150), ("кіно", 200), ("таксі", 80)]</code>. Порахуй суму за кожною категорією і виведи словник.',
+          starter: `spent = [("їжа", 300), ("таксі", 120), ("їжа", 150), ("кіно", 200), ("таксі", 80)]
+# твій код
+`,
+          expected: `{'їжа': 450, 'таксі': 200, 'кіно': 200}`,
+          solution: `spent = [("їжа", 300), ("таксі", 120), ("їжа", 150), ("кіно", 200), ("таксі", 80)]
+totals = {}
+for category, amount in spent:
+    totals[category] = totals.get(category, 0) + amount
+print(totals)`,
+        },
+        {
+          task: 'Дано зарплати <code>pay = {"Олена": 42000, "Петро": 38500, "Ірина": 105000}</code>. Виведи таблицю: ім\'я ліворуч у полі шириною 8, сума праворуч у полі шириною 10 з комою між тисячами.',
+          starter: `pay = {"Олена": 42000, "Петро": 38500, "Ірина": 105000}
+# твій код
+`,
+          expected: `Олена       42,000
+Петро       38,500
+Ірина      105,000`,
+          solution: `pay = {"Олена": 42000, "Петро": 38500, "Ірина": 105000}
+for name, amount in pay.items():
+    print(f"{name:<8}{amount:>10,}")`,
+        },
+      ],
+    },
+    {
       id: 'l3-3',
       title: 'Comprehensions',
-      theory: `<p>List comprehension збирає список в одному рядку: <code>[вираз for x in послідовність]</code>. Це те саме, що цикл з <code>append</code>, але коротше. <code>[x * 2 for x in [1, 2, 3]]</code> дає <code>[2, 4, 6]</code>.</p>
+      what: `List comprehension це цикл, стиснутий в один рядок: узяв елементи, відібрав потрібні, перетворив і одразу маєш новий список.`,
+      where: `щоденна дрібна робота з даними: привести назви до одного написання, лишити тільки оплачені замовлення, дістати пошту з кожної анкети, перерахувати ціни в іншу валюту.`,
+      theory: `<p>Запис: <code>[вираз for x in послідовність]</code>. <code>[x * 2 for x in [1, 2, 3]]</code> дає <code>[2, 4, 6]</code>. Довший варіант того самого: цикл <code>for</code> з <code>append</code>.</p>
 <figure data-visual="parts"></figure>
 <ul>
 <li>З відбором: <code>[x for x in nums if x &gt; 0]</code> лишає тільки елементи, що підходять</li>
@@ -313,7 +453,14 @@ for n in nums:
 <li>Таблиця: <code>[[i * j for j in range(3)] for i in range(2)]</code>, внутрішній список збирається для кожного i. Виходить 2 рядки по 3 числа</li>
 </ul>
 <figure data-visual="filter"></figure>
-<p>До кожного елемента можна застосувати метод чи функцію: <code>[n.strip() for n in names]</code>. Для імен зручний <code>.title()</code>: кожне слово з великої літери. <code>"анна коваль".title()</code> дає <code>"Анна Коваль"</code>.</p>`,
+<p>До кожного елемента можна застосувати метод чи функцію: <code>[n.strip() for n in names]</code>. Для імен зручний <code>.title()</code>: кожне слово з великої літери. <code>"анна коваль".title()</code> дає <code>"Анна Коваль"</code>.</p>
+<p><strong>Чи справджується хоч для одного, чи для всіх</strong>:</p>
+<ul>
+<li><code>any(...)</code>: <code>True</code>, якщо справджується хоч один елемент. <code>any([False, True])</code> дає <code>True</code></li>
+<li><code>all(...)</code>: <code>True</code>, якщо справджуються всі. <code>all([False, True])</code> дає <code>False</code></li>
+</ul>
+<p>У дужках пишуть той самий запис, лише без квадратних дужок. Чи є в тексті цифра: <code>any(ch.isdigit() for ch in text)</code>.</p>
+<figure data-visual="digits"></figure>`,
       visuals: {
         parts: { kind: 'parts', setup: 'nums = [1, 2, 3]', code: '[x * 2 for x in nums]', parts: [['x * 2', 'що покласти в новий список'], ['x', 'ім\'я для чергового елемента'], ['nums', 'звідки брати елементи']], result: true },
         filter: {
@@ -321,6 +468,12 @@ for n in nums:
           setup: 'nums = [4, -2, 7, -5, 1]',
           rows: [['x', 'nums'], ['x > 0', '[x > 0 for x in nums]'], ['x * 2', '[x * 2 if x > 0 else GAP for x in nums]']],
           then: ['[x * 2 for x in nums if x > 0]'],
+        },
+        digits: {
+          kind: 'rows',
+          setup: 'text = "Код7"',
+          rows: [['ch', 'list(text)'], ['ch.isdigit()', '[ch.isdigit() for ch in text]']],
+          then: ['any(ch.isdigit() for ch in text)', 'all(ch.isdigit() for ch in text)'],
         },
       },
       examples: [
@@ -429,6 +582,16 @@ vals = [10, 20, 30]
           solution: `keys = ["a", "b", "c"]
 vals = [10, 20, 30]
 print({k: v for k, v in zip(keys, vals)})`,
+        },
+        {
+          task: 'Дано <code>password = "abc123"</code>. Виведи "сильний" якщо довжина ≥ 8 і є хоча б одна цифра, інакше "слабкий".',
+          starter: `password = "abc123"
+# твій код
+`,
+          expected: 'слабкий',
+          solution: `password = "abc123"
+has_digit = any(ch.isdigit() for ch in password)
+print("сильний" if len(password) >= 8 and has_digit else "слабкий")`,
         },
       ],
     },

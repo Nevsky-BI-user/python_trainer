@@ -1,14 +1,15 @@
 // Сторінка уроку: теорія, приклади з живим запуском, вправи.
 import { h, seenPart } from '../dom.js';
+import { icon } from '../icons.js';
 import { highlightedBlock, markLines } from '../editor.js';
 import { createExercise } from '../exercise.js';
 import { createSteps } from '../steps.js';
 import { mountVisuals } from '../visuals.js';
 import { renderResult, renderPending, renderInfra } from '../result.js';
-import { button, exerciseStrip, pageHead, pager } from '../parts.js';
-import { lessonHref } from '../router.js';
+import { button, exerciseStrip, pageHead, pager, practiceCards } from '../parts.js';
+import { lessonHref, taskHref } from '../router.js';
 import { exercisePayload } from '../../core/evaluate.js';
-import { exerciseId } from '../../core/catalog.js';
+import { exerciseId, theoryHtml } from '../../core/catalog.js';
 import { describeScreen, exerciseAbout, lessonContext } from '../../core/assistant.js';
 
 const PROMPTS = ['Поясни простішими словами', 'Покажи ще приклад', 'Де це стане в пригоді?'];
@@ -24,7 +25,12 @@ export function lessonView(ctx, route) {
 
   const labels = { prevLabel: 'Попередній урок', nextLabel: 'Наступний урок' };
   const strip = exerciseStrip(entry.itemIds.map((id, i) => ({ id, href: lessonHref(lesson.id, `e${i + 1}`) })), lessonHref(lesson.id));
-  const syncStrip = () => strip.update(store.isDone);
+  const unlocked = catalog.tasksAfter(entry);
+  const practice = practiceCards(unlocked, taskHref);
+  const syncProgress = () => {
+    strip.update(store.isDone);
+    practice.update(store.isDone);
+  };
   const head = pageHead({ number, title: lesson.title, prev: toLink(prev), next: toLink(next), ...labels, extra: entry.itemIds.length ? [strip.el] : [] });
 
   const examples = lesson.examples.map((example) => exampleCard(ctx, example));
@@ -36,12 +42,12 @@ export function lessonView(ctx, route) {
       payload: (code) => exercisePayload(item, code),
       about: { name: `Вправа ${i + 1}`, title: `Про вправу ${i + 1}`, text: exerciseAbout(entry, i) },
       onPassed: (first) => {
-        if (first && entry.itemIds.every(store.isDone)) ctx.toast(`Урок ${number} пройдено`);
+        if (first && entry.itemIds.every(store.isDone)) ctx.toast(unlocked.length ? `Урок ${number} пройдено, далі практикум` : `Урок ${number} пройдено`);
       },
     }),
   );
 
-  const theory = h('section', { class: 'prose theory', html: lesson.theory });
+  const theory = h('section', { class: 'prose theory', html: theoryHtml(lesson) });
   mountVisuals(theory, lesson);
   const reading = {
     name: 'Теорія',
@@ -58,11 +64,13 @@ export function lessonView(ctx, route) {
     examples.map((e) => e.el),
     exercises.length ? h('h2', { class: 'section-title' }, 'Вправи') : null,
     exercises.map((e) => e.el),
+    unlocked.length ? h('h2', { class: 'section-title' }, icon('stairs'), h('span', {}, 'Далі практикум: задачі з життя')) : null,
+    unlocked.length ? practice.el : null,
     pager(toLink(prev), toLink(next), { ...labels, label: 'Сусідні уроки' }),
   );
 
-  syncStrip();
-  const unsubscribe = store.subscribe(syncStrip);
+  syncProgress();
+  const unsubscribe = store.subscribe(syncProgress);
   runner.prefetch([...lesson.examples.map((e) => e.code), ...lesson.exercises.map((e) => e.solution)].join('\n'));
 
   return {

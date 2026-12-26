@@ -4,7 +4,7 @@ import { icon } from '../icons.js';
 import { highlightedBlock } from '../editor.js';
 import { createExercise } from '../exercise.js';
 import { meter, pageHead, pager, progressChip } from '../parts.js';
-import { taskHref } from '../router.js';
+import { lessonHref, taskHref } from '../router.js';
 import { stepPayload } from '../../core/evaluate.js';
 import { stepAbout, taskContext } from '../../core/assistant.js';
 
@@ -18,6 +18,8 @@ export function taskView(ctx, route) {
   const index = catalog.tasks.indexOf(entry);
   const { prev, next } = catalog.neighbours(catalog.tasks, index);
   const toLink = (e) => (e ? { href: taskHref(e.task.id), number: e.number, title: e.task.title } : null);
+  const lesson = catalog.lessonById.get(task.after);
+  const following = catalog.following(entry);
   const maxLevel = Math.max(5, ...catalog.levels.map((l) => l.level));
 
   const firstOpen = () => {
@@ -80,7 +82,9 @@ export function taskView(ctx, route) {
     const forward =
       i < total - 1
         ? h('a', { class: `btn${passed ? ' primary' : ''}`, href: taskHref(task.id, `s${i + 2}`) }, h('span', {}, `Крок ${i + 2}`), icon('right'))
-        : h('span');
+        : ids.every(store.isDone) && following
+          ? h('a', { class: 'btn primary', href: following.lesson ? lessonHref(following.lesson.id) : taskHref(following.task.id) }, h('span', {}, following.lesson ? `Урок ${following.number}` : `Задача ${following.number}`), icon('right'))
+          : h('span');
     return h('div', { class: 'step-nav' }, back, forward);
   }
 
@@ -122,6 +126,7 @@ export function taskView(ctx, route) {
     { class: 'page task' },
     task.skills?.length ? h('ul', { class: 'skills', 'aria-label': 'Навички' }, task.skills.map((s) => h('li', { class: 'skill' }, s))) : null,
     h('section', { class: 'prose story', html: task.story }),
+    h('p', { class: 'task-refs' }, h('a', { href: lessonHref(lesson.lesson.id) }, `Урок ${lesson.number} ${lesson.lesson.title}`), task.source ? sourceLine(task.source) : null),
     dataPanel,
     stepper,
     host,
@@ -154,4 +159,9 @@ export function taskView(ctx, route) {
       current?.destroy();
     },
   };
+}
+
+/** Звідки дані: посилання, ліцензія і що в них змінено. Цього вимагають умови відкритих наборів. */
+function sourceLine({ name, url, license, changes }) {
+  return h('span', {}, 'Дані: ', h('a', { href: url, target: '_blank', rel: 'noopener' }, name), license ? `, ${license}` : '', changes ? `. Зміни: ${changes}` : '');
 }

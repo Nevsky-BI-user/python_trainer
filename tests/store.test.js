@@ -85,6 +85,26 @@ describe('store', () => {
     expect(s.state).toEqual({ done: { a: true }, code: { a: 'x' }, theme: null, last: null });
   });
 
+  it('прогрес до переїзду вправ переноситься один раз, код іде разом з ним', () => {
+    const old = JSON.stringify({ done: { 'l1-2/e4': true, 'l1-2/e6': true, 'l1-1/e1': true }, code: { 'l2-2/e6': 'max(d)' }, theme: null, last: null });
+    const mem = memoryStorage({ [KEY]: old });
+    const s = createStore(mem);
+    const moved = { 'l2-1/e8': true, 'l1-2/e4': true, 'l1-1/e1': true };
+    expect(s.state.done).toEqual(moved);
+    expect(s.state.code).toEqual({ 'l4-2/e7': 'max(d)' });
+    s.flush();
+    expect(createStore(mem).state.done).toEqual(moved);
+    const t = createStore(memoryStorage());
+    t.importJson(s.exportJson());
+    expect(t.state.done).toEqual(moved);
+  });
+
+  it('файл прогресу, збережений до переїзду, теж переноситься', () => {
+    const s = createStore(memoryStorage());
+    s.importJson(JSON.stringify({ app: 'python-trainer', version: 2, done: { 'l3-1/e6': true }, code: {} }));
+    expect(s.state.done).toEqual({ 'l3-3/e8': true });
+  });
+
   it('недоступне сховище не ламає застосунок', () => {
     const broken = {
       getItem: () => {

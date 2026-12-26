@@ -423,9 +423,9 @@ def node_content():
         "console.log(JSON.stringify({"
         "modules: modules.map((m) => ({ id: m.id, title: m.title, lessons: m.lessons.map((l) => ({ id: l.id, title: l.title,"
         " exercises: l.exercises.length, visuals: Object.keys(l.visuals || {}).length, hints: l.exercises.filter((e) => e.hint).length, examples: (l.examples || []).length,"
-        " images: (l.examples || []).some((e) => e.images), firstImage: (l.examples || []).findIndex((e) => e.images) })) })),"
+        " practice: levels.flatMap((v) => v.tasks).filter((t) => t.after === l.id).length, images: (l.examples || []).some((e) => e.images), firstImage: (l.examples || []).findIndex((e) => e.images) })) })),"
         "levels: levels.map((v) => ({ id: v.id, level: v.level, title: v.title, tasks: v.tasks.map((t) => ({ id: t.id, title: t.title,"
-        " steps: t.steps.length, setup: Boolean(t.setup) })) })),"
+        " steps: t.steps.length, setup: Boolean(t.setup), source: Boolean(t.source) })) })),"
         "}));"
     )
     out = subprocess.run(['node', '--input-type=module', '-e', js], cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
@@ -722,8 +722,11 @@ def check_lesson(rep, ctx, base, w, lesson, errors):
             ('вправ на сторінці', page.locator('.card.exercise').count(), lesson['exercises']),
             ('прикладів на сторінці', page.locator('.example').count(), lesson['examples']),
             ('номери вправ у шапці', exercise_progress(page), (0, lesson['exercises'])),
+            ('задач практикуму', page.locator('.practice-card').count(), lesson['practice']),
         ],
     )
+    if lesson['practice']:
+        check_practice(rep, page, w, name)
     page.evaluate("document.querySelector('.card.exercise').dataset.probe = 'card'")
     card = page.locator('[data-probe=card]')
     keep = '[data-probe=card] .actions .btn, [data-probe=card] .card-head > *'
@@ -738,6 +741,21 @@ def check_lesson(rep, ctx, base, w, lesson, errors):
     sol.click()
     shot(page, f'{w}-lesson-{lesson["id"]}')
     page.close()
+
+
+def practice(page):
+    """Картки «Далі практикум»: спільні колонки номерів, назв і лічильників, рівні проміжки, нічого не обрізано."""
+    parts = [
+        probe(page, 'columns', '.practice-card', [['.practice-num', 'left'], ['.practice-text', 'both'], ['.practice-count', 'right'], ['.ico', 'both']]),
+        probe(page, 'gaps', '.practice-list', '.practice-card'),
+        probe(page, 'row', '.practice-card', ':scope > *', ['center']),
+        probe(page, 'edges', '.main > .page', 'both'),
+    ]
+    return {'checks': sum(p['checks'] for p in parts), 'problems': [x for p in parts for x in p['problems']]}
+
+
+def check_practice(rep, page, w, name):
+    rep.add(f'{w} {name}: далі практикум', practice(page))
 
 
 def check_task(rep, ctx, base, w, task, errors):
@@ -759,6 +777,7 @@ def check_task(rep, ctx, base, w, task, errors):
             ('чип прогресу', fraction(page.locator('.page-meta .chip-count').inner_text()), (0, task['steps'])),
             ('підпис кроку', page.locator('.step-host .badge').inner_text().strip(), f'Крок 1 з {task["steps"]}'),
             ('панель даних', page.locator('details.data-panel').count(), 1 if task['setup'] else 0),
+            ('урок і джерело під історією', page.locator('.task-refs > *').count(), 2 if task['source'] else 1),
         ],
     )
     if task['setup']:
@@ -1174,10 +1193,11 @@ def check_mobile(rep, browser, base, data, lesson, task, errors):
         ctx.close()
 
 
-def check_canaries(rep, browser, base, lesson, task):
+def check_canaries(rep, browser, base, lesson, task, practice_lesson):
     """Навмисні дефекти: кожна перевірка мусить їх помітити, інакше нуль знахідок нічого не доводить."""
     w = 1440
     lesson_route, task_route = f'/lesson/{lesson["id"]}', f'/task/{task["id"]}'
+    practice_route = f'/lesson/{practice_lesson["id"]}'
     canaries = [
         ('/', 'задачі другого рівня зсунуто', '.level-card:nth-child(2) .level-tasks { padding-left: 3px }', 'columns', ['.level-task', [['.level-task-num', 'left']]]),
         ('/', 'лічильник задач далеко від назв', '.page.home { --task-title-w: 9999px !important }', 'slack', ['.level-task', '.level-task-title', '.level-task-count', SLACK]),
@@ -1202,6 +1222,7 @@ def check_canaries(rep, browser, base, lesson, task):
         ('/lesson/l3-2', 'розбір: повзунок рухається між кроками', '.steps-count { min-width: 0 }', 'play', []),
         ('/lesson/l3-2', 'розбір: колонка значень гуляє', '.steps-var, .steps-value { grid-template-columns: max-content 1fr }', 'play', []),
         ('/lesson/l3-2', 'розбір: панель стискається', '.steps-body { min-height: 0 !important }', 'play', []),
+        (practice_route, 'лічильник практикуму не в колонці', '.practice-card:nth-child(2) .practice-count { margin-right: 5px }', 'columns', ['.practice-card', [['.practice-count', 'right']]]),
         (task_route, 'крок у смузі нижче', '.stepper-item:first-child .step-chip { margin-top: 3px }', 'row', ['.stepper', '.step-chip', ['top']]),
         (task_route, 'абзац історії зсунуто', '.prose.story > :first-child { margin-left: 2px }', 'edges', ['.prose', 'left']),
     ]
@@ -1444,6 +1465,7 @@ def main():
     lessons = [l for m in data['modules'] for l in m['lessons']]
     lesson = next(l for l in lessons if l['exercises'] >= 3 and l['examples'])
     image_lesson = next(l for l in lessons if l['images'])
+    practice_lesson = max(lessons, key=lambda l: l['practice'])
     task = next(t for t in data['levels'][-1]['tasks'] if t['steps'] >= 3)
 
     if not args.no_build:
@@ -1465,6 +1487,7 @@ def main():
                             check_home(rep, ctx, base, w, data, errors)
                         if want('lesson'):
                             check_lesson(rep, ctx, base, w, lesson, errors)
+                            check_lesson(rep, ctx, base, w, practice_lesson, errors)
                         if want('task'):
                             check_task(rep, ctx, base, w, task, errors)
                         if want('sandbox'):
@@ -1494,7 +1517,7 @@ def main():
                     check_help(rep, browser, base, 390, lesson, errors, height=844)
                 if want('canary'):
                     print('Канарки', flush=True)
-                    check_canaries(rep, browser, base, lesson, task)
+                    check_canaries(rep, browser, base, lesson, task, practice_lesson)
                 if want('python') and not args.no_python:
                     print('Справжній Python у браузері', flush=True)
                     check_python(rep, browser, base, data, lesson, task, image_lesson, errors)

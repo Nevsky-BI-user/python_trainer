@@ -10,7 +10,7 @@ const content = {
     { id: 'm1', title: 'Основи', lessons: [{ id: 'l1-1', exercises: ex(2) }, { id: 'l1-2', exercises: ex(1) }] },
     { id: 'm2', title: 'Колекції', lessons: [{ id: 'l2-1', exercises: ex(3) }] },
   ],
-  levels: [{ id: 'p1', level: 1, title: 'Розминка', tasks: [{ id: 'p1-1', steps: step(2) }, { id: 'p1-2', steps: step(3) }] }],
+  levels: [{ id: 'p1', level: 1, title: 'Розминка', tasks: [{ id: 'p1-1', after: 'l1-2', steps: step(2) }, { id: 'p1-2', after: 'l2-1', steps: step(3) }] }],
 };
 
 describe('catalog', () => {
@@ -40,10 +40,19 @@ describe('catalog', () => {
     expect(c.neighbours(c.lessons, 2).next).toBeNull();
   });
 
-  it('продовжити: спершу уроки по порядку, потім задачі, наприкінці нічого', () => {
+  it('задача практикуму стоїть на шляху одразу за своїм уроком', () => {
+    expect(c.tasksAfter(c.lessonById.get('l1-1'))).toEqual([]);
+    expect(c.tasksAfter(c.lessonById.get('l1-2'))).toEqual([c.taskById.get('p1-1')]);
+    expect(c.following(c.lessonById.get('l1-2'))).toBe(c.taskById.get('p1-1'));
+    expect(c.following(c.taskById.get('p1-1'))).toBe(c.lessonById.get('l2-1'));
+    expect(c.following(c.taskById.get('p1-2'))).toBeNull();
+  });
+
+  it('продовжити: урок, його задачі, наступний урок, наприкінці нічого', () => {
     expect(c.nextUnsolved(() => false)).toEqual({ route: '#/lesson/l1-1', anchor: 'l1-1/e1' });
-    const lessonsDone = (id) => id.startsWith('l');
-    expect(c.nextUnsolved(lessonsDone)).toEqual({ route: '#/task/p1-1', anchor: 'p1-1/s1' });
+    const firstModule = (id) => id.startsWith('l1');
+    expect(c.nextUnsolved(firstModule)).toEqual({ route: '#/task/p1-1', anchor: 'p1-1/s1' });
+    expect(c.nextUnsolved((id) => firstModule(id) || id.startsWith('p1-1'))).toEqual({ route: '#/lesson/l2-1', anchor: 'l2-1/e1' });
     expect(c.nextUnsolved(() => true)).toBeNull();
     expect(nextHref(c.nextUnsolved((id) => id === 'l1-1/e1'))).toBe('#/lesson/l1-1/e2');
   });

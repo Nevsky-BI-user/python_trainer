@@ -8,6 +8,9 @@ export function stepId(task, index) {
   return `${task.id}/s${index + 1}`;
 }
 
+/** Теорія уроку разом зі вступом: що це простими словами і де таке трапляється в житті. */
+export const theoryHtml = ({ what, where, theory }) => `<p>${what}</p>\n<p><strong>Де в житті</strong>: ${where}</p>\n${theory}`;
+
 export function buildCatalog({ modules, levels }) {
   const lessons = [];
   modules.forEach((mod, mi) => {
@@ -34,6 +37,9 @@ export function buildCatalog({ modules, levels }) {
     });
   });
 
+  // Шлях учня: урок, одразу за ним задачі практикуму, що стали до снаги, тоді наступний урок.
+  const tasksAfter = (lessonEntry) => tasks.filter((e) => e.task.after === lessonEntry.lesson.id);
+  const path = lessons.flatMap((e) => [e, ...tasksAfter(e)]);
   const lessonById = new Map(lessons.map((e) => [e.lesson.id, e]));
   const taskById = new Map(tasks.map((e) => [e.task.id, e]));
 
@@ -44,6 +50,9 @@ export function buildCatalog({ modules, levels }) {
     tasks,
     lessonById,
     taskById,
+    tasksAfter,
+    /** Що йде на шляху учня за цим уроком чи задачею. */
+    following: (entry) => path[path.indexOf(entry) + 1] || null,
     neighbours(list, index) {
       return { prev: list[index - 1] || null, next: list[index + 1] || null };
     },
@@ -58,15 +67,11 @@ export function buildCatalog({ modules, levels }) {
         steps: this.count(taskIds, isDone),
       };
     },
-    /** Перше невиконане: спершу уроки по порядку, потім задачі. */
+    /** Перше невиконане на шляху: уроки по порядку, після кожного його задачі. */
     nextUnsolved(isDone) {
-      for (const e of lessons) {
+      for (const e of path) {
         const i = e.itemIds.findIndex((id) => !isDone(id));
-        if (i >= 0) return { route: `#/lesson/${e.lesson.id}`, anchor: e.itemIds[i] };
-      }
-      for (const e of tasks) {
-        const i = e.itemIds.findIndex((id) => !isDone(id));
-        if (i >= 0) return { route: `#/task/${e.task.id}`, anchor: e.itemIds[i] };
+        if (i >= 0) return { route: e.lesson ? `#/lesson/${e.lesson.id}` : `#/task/${e.task.id}`, anchor: e.itemIds[i] };
       }
       return null;
     },

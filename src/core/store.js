@@ -2,6 +2,24 @@
 // у приватному вікні сховище може бути недоступне, застосунок тоді просто не пам'ятає.
 
 const KEY = 'pytrainer:v2';
+// Вправи, що переїхали в інший урок чи змінили номер. Прогрес, записаний до переїзду (без rev),
+// переноситься один раз. Наступний переїзд: ще один запис у кінець MOVES.
+const MOVES = [
+  {
+    'l1-2/e4': 'l2-1/e8',
+    'l1-2/e5': 'l2-1/e9',
+    'l1-2/e6': 'l1-2/e4',
+    'l1-2/e7': 'l1-2/e5',
+    'l1-4/e3': 'l2-1/e10',
+    'l1-4/e4': 'l1-4/e3',
+    'l1-4/e5': 'l1-4/e4',
+    'l1-4/e6': 'l1-4/e5',
+    'l2-2/e5': 'l3-dict/e2',
+    'l2-2/e6': 'l4-2/e7',
+    'l3-1/e6': 'l3-3/e8',
+  },
+];
+
 const EMPTY = () => ({ done: {}, code: {}, theme: null, last: null });
 
 export function createStore(storage = safeStorage()) {
@@ -21,7 +39,7 @@ export function createStore(storage = safeStorage()) {
 
   function persist() {
     try {
-      storage?.setItem(KEY, JSON.stringify(state));
+      storage?.setItem(KEY, JSON.stringify({ ...state, rev: MOVES.length }));
     } catch {
       /* сховище недоступне або переповнене */
     }
@@ -70,7 +88,7 @@ export function createStore(storage = safeStorage()) {
       emit();
     },
     exportJson() {
-      return JSON.stringify({ app: 'python-trainer', version: 2, ...state }, null, 2);
+      return JSON.stringify({ app: 'python-trainer', version: 2, rev: MOVES.length, ...state }, null, 2);
     },
     importJson(text) {
       const data = JSON.parse(text);
@@ -93,8 +111,10 @@ export function createStore(storage = safeStorage()) {
 function sanitize(data) {
   const out = EMPTY();
   if (data && typeof data === 'object') {
-    for (const [k, v] of Object.entries(data.done || {})) if (v === true) out.done[k] = true;
-    for (const [k, v] of Object.entries(data.code || {})) if (typeof v === 'string') out.code[k] = v;
+    const moves = MOVES.slice(Number.isInteger(data.rev) ? data.rev : 0);
+    const place = (id) => moves.reduce((at, move) => move[at] ?? at, id);
+    for (const [k, v] of Object.entries(data.done || {})) if (v === true) out.done[place(k)] = true;
+    for (const [k, v] of Object.entries(data.code || {})) if (typeof v === 'string') out.code[place(k)] = v;
     if (data.theme === 'light' || data.theme === 'dark') out.theme = data.theme;
     if (typeof data.last === 'string') out.last = data.last;
   }

@@ -5,8 +5,148 @@ export default {
   description: 'Функції з параметрами за замовчуванням, try/except для битих записів, Counter і defaultdict, дати через datetime, сортування за ключем.',
   tasks: [
     {
+      id: 'p2-3',
+      title: 'Знижки і ПДВ',
+      after: 'l4-2',
+      question: 'Яка схема знижок вигідніша для кожного типу клієнтів?',
+      skills: ['параметри за замовчуванням', 'порогові знижки', 'вкладені словники', 'min з key'],
+      story: `<p>Магазин обладнання для кавʼярень продає юрособам. Ціни в каталозі без ПДВ, знижка рахується від суми кошика без ПДВ, ПДВ 20% додається після знижки. Зараз діє схема порогових знижок <code>TIERS</code>, маркетинг пропонує ще дві схеми з <code>POLICIES</code>.</p>
+<p>Яку схему вигідно запропонувати кожному з трьох типових клієнтів із <code>CARTS</code> і скільки він заощадить проти поточних порогів?</p>`,
+      setup: `TIERS = [(5000, 0.05), (20000, 0.10), (2000, 0.02)]
+VAT = 0.20
+POLICIES = {
+    "Пороги": TIERS,
+    "Промокод 7%": [(0, 0.07)],
+    "Клубна картка": [(3000, 0.04), (12000, 0.08)],
+}
+CARTS = {
+    "Кавʼярня на Подолі": [("Кавомашина", 18990.00, 1), ("Кавомолка", 4350.00, 1), ("Пітчер 0,6 л", 389.00, 4)],
+    "Офіс у Львові": [("Чайник", 1299.00, 2), ("Крапельна кавоварка", 2490.00, 1), ("Чашка", 159.00, 12)],
+    "Пекарня в Одесі": [("Тістоміс", 12400.00, 1), ("Ваги", 1890.00, 2)],
+}`,
+      steps: [
+        {
+          title: 'Ставка знижки',
+          task: `<p>Напиши функцію <code>discount_rate(total, tiers=TIERS)</code>: ставка за найвищим порогом, якого досягла сума (сума, рівна порогу, теж досягла). Пороги в списку йдуть не по порядку. Жодного порогу не досягнуто: 0.0.</p>
+<p>Виведи ставки для сум 1999.99, 2000, 4999.99, 5000 і 25000 через пробіл.</p>`,
+          starter: `def discount_rate(total, tiers=TIERS):
+    for threshold, rate in tiers:
+        if total >= threshold:
+            return rate
+    return 0.0
+`,
+          hint: 'Перший знайдений поріг не обовʼязково найвищий, бо список не впорядкований. Можна відсортувати пороги за спаданням або зібрати ставки всіх досягнутих порогів і взяти найбільшу.',
+          solution: `def discount_rate(total, tiers=TIERS):
+    best = 0.0
+    for threshold, rate in tiers:
+        if total >= threshold and rate > best:
+            best = rate
+    return best
+
+print(*[discount_rate(t) for t in [1999.99, 2000, 4999.99, 5000, 25000]])`,
+          expected: `0.0 0.02 0.02 0.05 0.1`,
+          check: `discount_rate = need("discount_rate")
+cases = [(1999.99, 0.0), (2000, 0.02), (4999.99, 0.02), (5000, 0.05), (19999, 0.05), (20000, 0.10), (25000, 0.10)]
+for total, rate in cases:
+    got = discount_rate(total)
+    expect(approx(got, rate), f"discount_rate({total}) має дати {rate}, а дала {got}")
+expect(approx(discount_rate(100, [(0, 0.07)]), 0.07), "Параметр tiers має замінювати пороги: discount_rate(100, [(0, 0.07)]) це 0.07")
+expect(approx(discount_rate(13000, [(12000, 0.08), (3000, 0.04)]), 0.08), "Для 13000 з порогами [(12000, 0.08), (3000, 0.04)] ставка 0.08")`,
+        },
+        {
+          title: 'Ціна кошика',
+          task: `<p>На вході <code>discount_rate</code>, <code>CARTS</code>, <code>VAT</code>. Напиши дві функції:</p>
+<ul><li><code>cart_total(cart)</code>: сума ціна × кількість по позиціях кошика, без ПДВ;</li>
+<li><code>final_price(cart, tiers=TIERS, vat=VAT)</code>: сума без ПДВ мінус знижка за <code>tiers</code>, потім плюс ПДВ, округлена до 2 знаків.</li></ul>
+<p>Виведи для кожного кошика рядок <code>Офіс у Львові: 6996.00 без ПДВ, 7975.44 до сплати</code> за поточними порогами.</p>`,
+          starter: `def cart_total(cart):
+    return 0
+
+def final_price(cart, tiers=TIERS, vat=VAT):
+    return cart_total(cart)
+`,
+          hint: 'Знижку визначає сума без ПДВ, тому спершу cart_total, потім discount_rate від неї. Множник ціни після знижки (1 - ставка), після ПДВ ще (1 + vat).',
+          solution: `def cart_total(cart):
+    return sum(price * qty for name, price, qty in cart)
+
+def final_price(cart, tiers=TIERS, vat=VAT):
+    net = cart_total(cart)
+    rate = discount_rate(net, tiers)
+    return round(net * (1 - rate) * (1 + vat), 2)
+
+for client, cart in CARTS.items():
+    print(f"{client}: {cart_total(cart):.2f} без ПДВ, {final_price(cart):.2f} до сплати")`,
+          expected: `Кавʼярня на Подолі: 24896.00 без ПДВ, 26887.68 до сплати
+Офіс у Львові: 6996.00 без ПДВ, 7975.44 до сплати
+Пекарня в Одесі: 16180.00 без ПДВ, 18445.20 до сплати`,
+          check: `cart_total = need("cart_total")
+final_price = need("final_price")
+for client, cart in CARTS.items():
+    net = sum(p * q for _, p, q in cart)
+    expect(approx(cart_total(cart), net), f"cart_total для «{client}» має дати {net:.2f}")
+    rate = max([r for t, r in TIERS if net >= t] or [0.0])
+    want = round(net * (1 - rate) * 1.2, 2)
+    expect(approx(final_price(cart), want), f"final_price для «{client}» має дати {want:.2f}, а дала {final_price(cart)}")
+one = [("Тест", 1000.0, 1)]
+expect(approx(final_price(one, [(0, 0.10)]), 1080.0), "final_price(cart, tiers) має брати пороги з параметра: 1000 зі знижкою 10% і ПДВ це 1080.00")
+expect(approx(final_price(one, [(0, 0.10)], vat=0), 900.0), "Параметр vat має замінювати ставку ПДВ: з vat=0 це 900.00")`,
+        },
+        {
+          title: 'Усі схеми для всіх клієнтів',
+          task: `<p>На вході <code>final_price</code>, <code>CARTS</code>, <code>POLICIES</code>. Створи вкладений словник <code>results</code>: клієнт → {схема → ціна до сплати}, порядок клієнтів і схем як у <code>CARTS</code> і <code>POLICIES</code>. Спробуй зібрати його одним dict comprehension.</p>
+<p>Виведи <code>results["Пекарня в Одесі"]</code>.</p>`,
+          starter: `results = {}
+`,
+          hint: 'Comprehension може бути вкладеним: зовнішній по CARTS.items(), внутрішній по POLICIES.items(). Пороги кожної схеми передай у final_price другим аргументом.',
+          solution: `results = {
+    client: {policy: final_price(cart, tiers) for policy, tiers in POLICIES.items()}
+    for client, cart in CARTS.items()
+}
+
+print(results["Пекарня в Одесі"])`,
+          expected: `{'Пороги': 18445.2, 'Промокод 7%': 18056.88, 'Клубна картка': 17862.72}`,
+          check: `results = need("results", dict)
+expect(list(results) == list(CARTS), f"Ключі results мають бути клієнтами в порядку CARTS: {list(CARTS)}")
+for client, cart in CARTS.items():
+    expect(isinstance(results[client], dict) and list(results[client]) == list(POLICIES), f"results[{client!r}] має містити схеми {list(POLICIES)}")
+    net = sum(p * q for _, p, q in cart)
+    for policy, tiers in POLICIES.items():
+        rate = max([r for t, r in tiers if net >= t] or [0.0])
+        want = round(net * (1 - rate) * 1.2, 2)
+        expect(approx(results[client][policy], want), f"Для «{client}» за схемою «{policy}» ціна {want:.2f}, а в results {results[client][policy]}")`,
+        },
+        {
+          title: 'Що пропонувати',
+          task: `<p>На вході <code>results</code>. Для кожного клієнта знайди найдешевшу для нього схему і зведи це в словник <code>best</code>: клієнт → назва схеми. Виведи таблицю: клієнт ліворуч у полі 20, схема ліворуч у полі 15, ціна до сплати праворуч у полі 12, економія проти схеми <code>Пороги</code> праворуч у полі 10. Ціни й економія з двома знаками.</p>
+<p>Шапка: <code>Клієнт</code>, <code>Схема</code>, <code>До сплати</code>, <code>Економія</code>.</p>`,
+          starter: `best = {}
+print(f"{'Клієнт':<20}{'Схема':<15}{'До сплати':>12}{'Економія':>10}")
+`,
+          hint: 'min по словнику перебирає ключі, а key=prices.get змушує порівнювати їх за значеннями. Економія: ціна за порогами мінус ціна за найкращою схемою.',
+          solution: `best = {client: min(prices, key=prices.get) for client, prices in results.items()}
+
+print(f"{'Клієнт':<20}{'Схема':<15}{'До сплати':>12}{'Економія':>10}")
+for client, policy in best.items():
+    price = results[client][policy]
+    saving = results[client]["Пороги"] - price
+    print(f"{client:<20}{policy:<15}{price:>12.2f}{saving:>10.2f}")`,
+          expected: `Клієнт              Схема             До сплати  Економія
+Кавʼярня на Подолі  Пороги             26887.68      0.00
+Офіс у Львові       Промокод 7%         7807.54    167.90
+Пекарня в Одесі     Клубна картка      17862.72    582.48`,
+          check: `best = need("best", dict)
+for client, prices in results.items():
+    low = min(prices.values())
+    expect(client in best, f"У best немає клієнта «{client}»")
+    expect(prices.get(best[client]) == low, f"Для «{client}» найдешевша схема дає {low:.2f}, а обрана «{best[client]}»")`,
+        },
+      ],
+    },
+    {
       id: 'p2-1',
       title: 'Замовлення з помилками',
+      after: 'l4-4',
+      question: 'Скільки виручки підтверджено, якщо частину замовлень вписано з помилками?',
       skills: ['try/except', 'datetime.strptime', 'defaultdict', 'Counter'],
       story: `<p>Інтернет-магазин побутової техніки вивантажив квітневі замовлення рядками <code>номер;дата;місто;кількість;ціна</code> у список <code>ORDERS</code>. Частину рядків менеджери вводили вручну, і там трапляються помилки.</p>
 <p>Фінансист питає: скільки виручки підтверджено коректними замовленнями, яке місто веде і яка частка рядків іде на виправлення?</p>`,
@@ -200,7 +340,7 @@ reasons = Counter()
 
 reasons = Counter(reason for n, reason in errors)
 total = sum(revenue.values())
-leader = next(iter(revenue))
+leader = list(revenue)[0]
 top_reason, top_count = reasons.most_common(1)[0]
 
 print(f"Підтверджена виручка: {total:,.2f} грн".replace(",", " "))
@@ -221,6 +361,8 @@ expect(dict(reasons) == dict(want), f"reasons має рахувати причи
     {
       id: 'p2-2',
       title: 'Табель відвідувань',
+      after: 'l4-4',
+      question: 'Хто приходив без пропусків найдовше і заслужив премію?',
       skills: ['datetime', 'параметри за замовчуванням', 'Counter', 'серії днів'],
       story: `<p>У невеликому офісі в Полтаві турнікет записує кожен вхід у список <code>VISITS</code>: імʼя і час у форматі <code>ДД.ММ.РРРР ГГ:ХХ</code>. Робочий день починається о <code>START</code>, працюють з понеділка по пʼятницю, люди виходять на обід і заходять знову.</p>
 <p>Керівниця хоче за два тижні відзначити премією найдисциплінованішого: у кого найдовша серія робочих днів без пропусків, а за рівності менше запізнень?</p>`,
@@ -428,142 +570,6 @@ print(f"Премія: {ranked[0]}")`,
 Оксана           9         1        12         7
 Богдан           8         3        56         6
 Премія: Марина`,
-        },
-      ],
-    },
-    {
-      id: 'p2-3',
-      title: 'Знижки і ПДВ',
-      skills: ['параметри за замовчуванням', 'порогові знижки', 'вкладені словники', 'min з key'],
-      story: `<p>Магазин обладнання для кавʼярень продає юрособам. Ціни в каталозі без ПДВ, знижка рахується від суми кошика без ПДВ, ПДВ 20% додається після знижки. Зараз діє схема порогових знижок <code>TIERS</code>, маркетинг пропонує ще дві схеми з <code>POLICIES</code>.</p>
-<p>Яку схему вигідно запропонувати кожному з трьох типових клієнтів із <code>CARTS</code> і скільки він заощадить проти поточних порогів?</p>`,
-      setup: `TIERS = [(5000, 0.05), (20000, 0.10), (2000, 0.02)]
-VAT = 0.20
-POLICIES = {
-    "Пороги": TIERS,
-    "Промокод 7%": [(0, 0.07)],
-    "Клубна картка": [(3000, 0.04), (12000, 0.08)],
-}
-CARTS = {
-    "Кавʼярня на Подолі": [("Кавомашина", 18990.00, 1), ("Кавомолка", 4350.00, 1), ("Пітчер 0,6 л", 389.00, 4)],
-    "Офіс у Львові": [("Чайник", 1299.00, 2), ("Крапельна кавоварка", 2490.00, 1), ("Чашка", 159.00, 12)],
-    "Пекарня в Одесі": [("Тістоміс", 12400.00, 1), ("Ваги", 1890.00, 2)],
-}`,
-      steps: [
-        {
-          title: 'Ставка знижки',
-          task: `<p>Напиши функцію <code>discount_rate(total, tiers=TIERS)</code>: ставка за найвищим порогом, якого досягла сума (сума, рівна порогу, теж досягла). Пороги в списку йдуть не по порядку. Жодного порогу не досягнуто: 0.0.</p>
-<p>Виведи ставки для сум 1999.99, 2000, 4999.99, 5000 і 25000 через пробіл.</p>`,
-          starter: `def discount_rate(total, tiers=TIERS):
-    for threshold, rate in tiers:
-        if total >= threshold:
-            return rate
-    return 0.0
-`,
-          hint: 'Перший знайдений поріг не обовʼязково найвищий, бо список не впорядкований. Можна відсортувати пороги за спаданням або зібрати ставки всіх досягнутих порогів і взяти найбільшу.',
-          solution: `def discount_rate(total, tiers=TIERS):
-    best = 0.0
-    for threshold, rate in tiers:
-        if total >= threshold and rate > best:
-            best = rate
-    return best
-
-print(*[discount_rate(t) for t in [1999.99, 2000, 4999.99, 5000, 25000]])`,
-          expected: `0.0 0.02 0.02 0.05 0.1`,
-          check: `discount_rate = need("discount_rate")
-cases = [(1999.99, 0.0), (2000, 0.02), (4999.99, 0.02), (5000, 0.05), (19999, 0.05), (20000, 0.10), (25000, 0.10)]
-for total, rate in cases:
-    got = discount_rate(total)
-    expect(approx(got, rate), f"discount_rate({total}) має дати {rate}, а дала {got}")
-expect(approx(discount_rate(100, [(0, 0.07)]), 0.07), "Параметр tiers має замінювати пороги: discount_rate(100, [(0, 0.07)]) це 0.07")
-expect(approx(discount_rate(13000, [(12000, 0.08), (3000, 0.04)]), 0.08), "Для 13000 з порогами [(12000, 0.08), (3000, 0.04)] ставка 0.08")`,
-        },
-        {
-          title: 'Ціна кошика',
-          task: `<p>На вході <code>discount_rate</code>, <code>CARTS</code>, <code>VAT</code>. Напиши дві функції:</p>
-<ul><li><code>cart_total(cart)</code>: сума ціна × кількість по позиціях кошика, без ПДВ;</li>
-<li><code>final_price(cart, tiers=TIERS, vat=VAT)</code>: сума без ПДВ мінус знижка за <code>tiers</code>, потім плюс ПДВ, округлена до 2 знаків.</li></ul>
-<p>Виведи для кожного кошика рядок <code>Офіс у Львові: 6996.00 без ПДВ, 7975.44 до сплати</code> за поточними порогами.</p>`,
-          starter: `def cart_total(cart):
-    return 0
-
-def final_price(cart, tiers=TIERS, vat=VAT):
-    return cart_total(cart)
-`,
-          hint: 'Знижку визначає сума без ПДВ, тому спершу cart_total, потім discount_rate від неї. Множник ціни після знижки (1 - ставка), після ПДВ ще (1 + vat).',
-          solution: `def cart_total(cart):
-    return sum(price * qty for name, price, qty in cart)
-
-def final_price(cart, tiers=TIERS, vat=VAT):
-    net = cart_total(cart)
-    rate = discount_rate(net, tiers)
-    return round(net * (1 - rate) * (1 + vat), 2)
-
-for client, cart in CARTS.items():
-    print(f"{client}: {cart_total(cart):.2f} без ПДВ, {final_price(cart):.2f} до сплати")`,
-          expected: `Кавʼярня на Подолі: 24896.00 без ПДВ, 26887.68 до сплати
-Офіс у Львові: 6996.00 без ПДВ, 7975.44 до сплати
-Пекарня в Одесі: 16180.00 без ПДВ, 18445.20 до сплати`,
-          check: `cart_total = need("cart_total")
-final_price = need("final_price")
-for client, cart in CARTS.items():
-    net = sum(p * q for _, p, q in cart)
-    expect(approx(cart_total(cart), net), f"cart_total для «{client}» має дати {net:.2f}")
-    rate = max([r for t, r in TIERS if net >= t] or [0.0])
-    want = round(net * (1 - rate) * 1.2, 2)
-    expect(approx(final_price(cart), want), f"final_price для «{client}» має дати {want:.2f}, а дала {final_price(cart)}")
-one = [("Тест", 1000.0, 1)]
-expect(approx(final_price(one, [(0, 0.10)]), 1080.0), "final_price(cart, tiers) має брати пороги з параметра: 1000 зі знижкою 10% і ПДВ це 1080.00")
-expect(approx(final_price(one, [(0, 0.10)], vat=0), 900.0), "Параметр vat має замінювати ставку ПДВ: з vat=0 це 900.00")`,
-        },
-        {
-          title: 'Усі схеми для всіх клієнтів',
-          task: `<p>На вході <code>final_price</code>, <code>CARTS</code>, <code>POLICIES</code>. Створи вкладений словник <code>results</code>: клієнт → {схема → ціна до сплати}, порядок клієнтів і схем як у <code>CARTS</code> і <code>POLICIES</code>. Спробуй зібрати його одним dict comprehension.</p>
-<p>Виведи <code>results["Пекарня в Одесі"]</code>.</p>`,
-          starter: `results = {}
-`,
-          hint: 'Comprehension може бути вкладеним: зовнішній по CARTS.items(), внутрішній по POLICIES.items(). Пороги кожної схеми передай у final_price другим аргументом.',
-          solution: `results = {
-    client: {policy: final_price(cart, tiers) for policy, tiers in POLICIES.items()}
-    for client, cart in CARTS.items()
-}
-
-print(results["Пекарня в Одесі"])`,
-          expected: `{'Пороги': 18445.2, 'Промокод 7%': 18056.88, 'Клубна картка': 17862.72}`,
-          check: `results = need("results", dict)
-expect(list(results) == list(CARTS), f"Ключі results мають бути клієнтами в порядку CARTS: {list(CARTS)}")
-for client, cart in CARTS.items():
-    expect(isinstance(results[client], dict) and list(results[client]) == list(POLICIES), f"results[{client!r}] має містити схеми {list(POLICIES)}")
-    net = sum(p * q for _, p, q in cart)
-    for policy, tiers in POLICIES.items():
-        rate = max([r for t, r in tiers if net >= t] or [0.0])
-        want = round(net * (1 - rate) * 1.2, 2)
-        expect(approx(results[client][policy], want), f"Для «{client}» за схемою «{policy}» ціна {want:.2f}, а в results {results[client][policy]}")`,
-        },
-        {
-          title: 'Що пропонувати',
-          task: `<p>На вході <code>results</code>. Для кожного клієнта знайди найдешевшу для нього схему і зведи це в словник <code>best</code>: клієнт → назва схеми. Виведи таблицю: клієнт ліворуч у полі 20, схема ліворуч у полі 15, ціна до сплати праворуч у полі 12, економія проти схеми <code>Пороги</code> праворуч у полі 10. Ціни й економія з двома знаками.</p>
-<p>Шапка: <code>Клієнт</code>, <code>Схема</code>, <code>До сплати</code>, <code>Економія</code>.</p>`,
-          starter: `best = {}
-print(f"{'Клієнт':<20}{'Схема':<15}{'До сплати':>12}{'Економія':>10}")
-`,
-          hint: 'min по словнику перебирає ключі, а key=prices.get змушує порівнювати їх за значеннями. Економія: ціна за порогами мінус ціна за найкращою схемою.',
-          solution: `best = {client: min(prices, key=prices.get) for client, prices in results.items()}
-
-print(f"{'Клієнт':<20}{'Схема':<15}{'До сплати':>12}{'Економія':>10}")
-for client, policy in best.items():
-    price = results[client][policy]
-    saving = results[client]["Пороги"] - price
-    print(f"{client:<20}{policy:<15}{price:>12.2f}{saving:>10.2f}")`,
-          expected: `Клієнт              Схема             До сплати  Економія
-Кавʼярня на Подолі  Пороги             26887.68      0.00
-Офіс у Львові       Промокод 7%         7807.54    167.90
-Пекарня в Одесі     Клубна картка      17862.72    582.48`,
-          check: `best = need("best", dict)
-for client, prices in results.items():
-    low = min(prices.values())
-    expect(client in best, f"У best немає клієнта «{client}»")
-    expect(prices.get(best[client]) == low, f"Для «{client}» найдешевша схема дає {low:.2f}, а обрана «{best[client]}»")`,
         },
       ],
     },

@@ -1,6 +1,8 @@
 // Розмова з асистентом без інтерфейсу: що він знає про сторінку і місце на ній, як виглядає питання,
 // як читається відповідь сервера (scripts/assistant/server.mjs).
 
+import { theoryHtml } from './catalog.js';
+
 const OUTPUT_LIMIT = 6000;
 
 export class AssistantError extends Error {}
@@ -17,7 +19,7 @@ const join = (...parts) => parts.flat().filter(Boolean).join('\n\n');
 export function lessonContext({ lesson, module, number }) {
   return join(
     `Урок ${number} «${lesson.title}», модуль «${module.title}».`,
-    section('Теорія', lesson.theory.replace(/<figure[^>]*><\/figure>\n?/g, '')),
+    section('Теорія', theoryHtml(lesson).replace(/<figure[^>]*><\/figure>\n?/g, '')),
     lesson.examples.map((e, i) => section(`Приклад ${i + 1}`, join(code(e.code), e.output && `Вивід:\n${e.output}`))),
   );
 }
@@ -27,6 +29,7 @@ export function taskContext({ task, level, number }) {
     `Задача ${number} «${task.title}», рівень «${level.title}», кроків: ${task.steps.length}.`,
     section('Історія', task.story),
     task.setup && section('Дані задачі, вже виконані перед кодом учня', code(task.setup)),
+    task.files && `Файли, які читає код учня: ${task.files.join(', ')}. Їхнього вмісту тут немає, колонки описано в історії.`,
   );
 }
 

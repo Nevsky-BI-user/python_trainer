@@ -4,6 +4,9 @@ import harnessSource from './harness.py?raw';
 import explainSource from './explain.py?raw';
 import { PYODIDE_INDEX_URL } from './version.js';
 
+// Файли задач: вантажиться лише той, який просить задача.
+const DATA = import.meta.glob('../content/data/*.csv', { query: '?raw', import: 'default' });
+
 let pyodide = null;
 let runJson = null;
 
@@ -64,6 +67,8 @@ self.onmessage = async ({ data }) => {
       await ready;
       const source = [payload.code, payload.check, ...(payload.prelude || [])].filter(Boolean).join('\n');
       await loadPackagesFor(source);
+      // Щоразу свіжа копія: код учня міг її перезаписати.
+      for (const name of payload.files || []) pyodide.FS.writeFile(name, await DATA[`../content/data/${name}`]());
       post({ type: 'started', id });
       const result = JSON.parse(runJson(JSON.stringify(payload)));
       post({ type: 'result', id, result });

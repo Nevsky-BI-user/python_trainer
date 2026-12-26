@@ -81,7 +81,7 @@ function cells(spec, d) {
   return [h('div', { class: 'v-tabs' }, btns), h('div', { class: 'v-slice' }, code(`${spec.base}[`), inputs[0], code(':'), inputs[1], code(':'), inputs[2], code(']')), box];
 }
 
-const flow = (spec, d) => h('div', { class: 'v-flow' }, d.rows.map((row) => [typed(row.from), h('span', { class: 'v-step' }, code(row.code), arrow()), typed(row.v)]));
+const flow = (spec, d) => h('div', { class: spec.stack ? 'v-flow is-stack' : 'v-flow' }, d.rows.map((row) => [typed(row.from), h('span', { class: 'v-step' }, code(row.code), arrow()), typed(row.v)]));
 
 const chain = (spec, d) =>
   h(
