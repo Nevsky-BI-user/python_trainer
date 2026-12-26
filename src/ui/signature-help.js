@@ -1,9 +1,9 @@
 // Підказка аргументів: яку функцію викликають, що вона робить і який аргумент зараз пишуть.
-// Відкривається після «(» і «,», закривається через Esc або за дужками виклику; Ctrl+Shift+Space
-// відкриває її знову. На імені функції її показує вказівник, і в готовому коді теж.
+// У редакторі це один сталий рядок унизу: код не закриває і кнопок не зсуває. Показує виклик, у
+// дужках якого стоїть курсор, або функцію під вказівником. У готовому коді (приклади, розв'язки)
+// підказка спливає над функцією, на яку навели.
 // Імен і коду не дописує: набирати треба самому.
-import { StateEffect, StateField } from '@codemirror/state';
-import { EditorView, ViewPlugin, hoverTooltip, keymap, showTooltip, tooltips } from '@codemirror/view';
+import { EditorView, ViewPlugin } from '@codemirror/view';
 import { pythonLanguage } from '@codemirror/lang-python';
 import { h } from './dom.js';
 import { createSignatures, paramName } from '../signatures/infer.js';
@@ -77,11 +77,9 @@ export function describeSignature({ label, name, params, active }, keyword = nul
   };
 }
 
-/** full: усі пояснені аргументи списком (для вказівника), інакше лише поточний. */
-function signatureEl(variant, { keyword = null, full = false } = {}) {
-  const { parts, summary, notes } = describeSignature(variant, keyword);
-  const current = parts.find((p) => p.active);
-  const currentNote = current && notes.find(([name]) => name === current.name);
+/** Функція під вказівником у готовому коді: що робить і всі пояснені аргументи. */
+function signatureEl(variant) {
+  const { parts, summary, notes } = describeSignature(variant);
   return h(
     'div',
     { class: 'sig-item' },
@@ -91,91 +89,122 @@ function signatureEl(variant, { keyword = null, full = false } = {}) {
       variant.label ? h('span', { class: 'sig-label' }, variant.label) : null,
       h('span', { class: 'sig-name' }, variant.name),
       '(',
-      parts.map((p, i) => [i ? ', ' : null, h('span', { class: `sig-param${p.active ? ' is-active' : ''}` }, p.text)]),
+      parts.map((p, i) => [i ? ', ' : null, h('span', { class: 'sig-param' }, p.text)]),
       ')',
     ),
-    currentNote
-      ? h('div', { class: 'sig-note' }, h('span', { class: 'sig-arg' }, currentNote[0]), currentNote[1])
-      : summary
-        ? h('div', { class: 'sig-note' }, summary)
-        : null,
-    full && notes.length ? h('dl', { class: 'sig-args' }, notes.map(([name, text]) => [h('dt', {}, name), h('dd', {}, text)])) : null,
+    summary ? h('div', { class: 'sig-note' }, summary) : null,
+    notes.length ? h('dl', { class: 'sig-args' }, notes.map(([name, text]) => [h('dt', {}, name), h('dd', {}, text)])) : null,
   );
 }
 
-const signatureBox = (found, options) =>
-  h(
-    'div',
-    { class: 'sig', role: 'tooltip' },
-    found.variants.map((v) => signatureEl(v, { keyword: found.keyword, ...options })),
-  );
+const signatureBox = (found) => h('div', { class: 'sig', role: 'tooltip' }, found.variants.map(signatureEl));
 
-/* ---------- Редактор ---------- */
+/* ---------- Редактор: рядок підказки внизу ---------- */
 
-const setOpen = StateEffect.define();
+/**
+ * Сигнатура і пояснення в один рядок. Не вміщається: другорядні аргументи з кінця стають «…»,
+ * поточний аргумент і пояснення лишаються.
+ */
+function fillDock(dock, variant, keyword) {
+  const { parts, summary, notes } = describeSignature(variant, keyword);
+  const current = parts.find((p) => p.active);
+  const note = (current && notes.find(([name]) => name === current.name)?.[1]) ?? summary;
+  const shown = parts.map((p) => ({ ...p, skipped: p.text === '…' }));
+
+  const draw = (label = variant.label) => {
+    const visible = shown.filter((p, i) => !(p.skipped && shown[i - 1]?.skipped));
+    dock.replaceChildren(
+      h(
+        'span',
+        { class: 'sig-line' },
+        label ? h('span', { class: 'sig-label' }, label) : null,
+        h('span', { class: 'sig-name' }, variant.name),
+        '(',
+        visible.map((p, i) => [i ? ', ' : null, h('span', { class: `sig-param${p.active ? ' is-active' : ''}` }, p.skipped ? '…' : p.text)]),
+        ')',
+      ),
+      ...(note ? [h('span', { class: 'sig-note' }, note)] : []),
+    );
+  };
+
+  draw();
+  const tight = () => dock.firstChild.scrollWidth > dock.firstChild.clientWidth;
+  for (let i = shown.length - 1; i >= 0 && tight(); i -= 1) {
+    if (shown[i].active || shown[i].skipped) continue;
+    shown[i].skipped = true;
+    draw();
+  }
+  if (tight()) draw('');
+}
 
 export function signatureHelp(prelude = '') {
   const signatures = lazySignatures(prelude);
-
-  const tooltipAt = (state) => {
-    const text = state.doc.toString();
-    const found = signatures()?.at(text, pythonLanguage.parser.parse(text), state.selection.main.head);
-    return found ? { pos: found.from, above: true, create: () => ({ dom: signatureBox(found) }) } : null;
+  const parse = (view) => {
+    const text = view.state.doc.toString();
+    return [text, pythonLanguage.parser.parse(text)];
   };
 
-  // { open: чи просили підказку, tooltip }: open лишається true, поки таблиця ще вантажиться.
-  const field = StateField.define({
-    create: () => ({ open: false, tooltip: null }),
-    update(value, tr) {
-      const asked = tr.effects.findLast((e) => e.is(setOpen))?.value;
-      if (asked === undefined && !tr.docChanged && !tr.selection) return value;
-      const head = tr.newSelection.main.head;
-      const typed = tr.isUserEvent('input.type') && /[(,]/.test(tr.newDoc.sliceString(head - 1, head));
-      if (!(asked ?? (typed || value.open))) return value.open ? { open: false, tooltip: null } : value;
-      const tooltip = tr.newSelection.main.empty ? tooltipAt(tr.state) : null;
-      return { open: tooltip !== null || !table, tooltip };
-    },
-    provide: (f) => showTooltip.from(f, (value) => value.tooltip),
-  });
-
-  const loader = ViewPlugin.define((view) => {
-    let alive = true;
-    loadTable().then(() => {
-      if (alive && view.state.field(field).open) view.dispatch({ effects: setOpen.of(true) });
-    });
-    return {
-      destroy() {
-        alive = false;
-      },
-    };
-  });
-
   return [
-    field,
-    // Рамка редактора обрізає вміст, тому підказка живе в body.
-    typeof document === 'undefined' ? [] : tooltips({ parent: document.body }),
-    loader,
-    EditorView.focusChangeEffect.of((_state, focusing) => (focusing ? null : setOpen.of(false))),
-    keymap.of([
+    ViewPlugin.fromClass(
+      class {
+        constructor(view) {
+          this.view = view;
+          this.pointed = null; // функція під вказівником, поки курсор не в дужках виклику
+          this.shown = '';
+          this.dock = h('div', { class: 'sig-dock', hidden: true });
+          view.dom.append(this.dock);
+          loadTable().then(() => this.view && this.sync());
+        }
+
+        update(u) {
+          if (u.docChanged) this.pointed = null;
+          if (u.docChanged || u.selectionSet || u.focusChanged || u.geometryChanged) this.sync(u.geometryChanged);
+        }
+
+        sync(resized = false) {
+          const { state, hasFocus } = this.view;
+          const range = state.selection.main;
+          const found = (hasFocus && range.empty && signatures()?.at(...parse(this.view), range.head)) || this.pointed;
+          const variant = found?.variants.find((v) => v.params[v.active]) ?? found?.variants[0];
+          const key = variant ? JSON.stringify([variant, found.keyword]) : '';
+          if (key === this.shown && !resized) return;
+          this.shown = key;
+          this.dock.hidden = !variant;
+          if (variant) fillDock(this.dock, variant, found.keyword);
+        }
+
+        point(event) {
+          clearTimeout(this.timer);
+          this.timer = setTimeout(
+            () => {
+              if (!this.view) return;
+              const pos = event ? this.view.posAtCoords({ x: event.clientX, y: event.clientY }) : null;
+              this.pointed = pos === null ? null : (signatures()?.hover(...parse(this.view), pos) ?? null);
+              this.sync();
+            },
+            event ? HOVER_MS : 0,
+          );
+        }
+
+        destroy() {
+          clearTimeout(this.timer);
+          this.view = null;
+          this.dock.remove();
+        }
+      },
       {
-        key: 'Escape',
-        run(view) {
-          if (!view.state.field(field).tooltip) return false;
-          view.dispatch({ effects: setOpen.of(false) });
-          return true;
+        eventHandlers: {
+          mousemove(event) {
+            this.point(event);
+          },
+          mouseleave() {
+            this.point(null);
+          },
         },
       },
-      { key: 'Ctrl-Shift-Space', run: (view) => (view.dispatch({ effects: setOpen.of(true) }), true) },
-    ]),
-    hoverTooltip(
-      (view, pos, side) => {
-        if (view.state.field(field).tooltip) return null;
-        const text = view.state.doc.toString();
-        const found = signatures()?.hover(text, pythonLanguage.parser.parse(text), pos, side);
-        return found ? { pos: found.from, end: found.to, above: true, create: () => ({ dom: signatureBox(found, { full: true }) }) } : null;
-      },
-      { hoverTime: HOVER_MS },
     ),
+    // Рядок підказки лежить на нижньому полі редактора: курсор під нього не заходить.
+    EditorView.scrollMargins.of((view) => ({ bottom: view.dom.querySelector('.sig-dock')?.offsetHeight || 0 })),
   ];
 }
 
@@ -217,7 +246,7 @@ export function blockSignatures(pre, { code, tree, prelude }) {
       const found = signatures()?.hover(code, tree, Number(span.dataset.at));
       if (!found || !span.isConnected) return;
       span.classList.add('has-sig');
-      showPopup(span, signatureBox(found, { full: true }));
+      showPopup(span, signatureBox(found));
     }, HOVER_MS);
   });
   pre.addEventListener('pointerleave', leave);

@@ -6,7 +6,7 @@ import { createExercise } from '../exercise.js';
 import { createSteps } from '../steps.js';
 import { mountVisuals } from '../visuals.js';
 import { renderResult, renderPending, renderInfra } from '../result.js';
-import { button, pageHead, pager, progressChip } from '../parts.js';
+import { button, exerciseStrip, pageHead, pager } from '../parts.js';
 import { lessonHref } from '../router.js';
 import { exercisePayload } from '../../core/evaluate.js';
 import { exerciseId } from '../../core/catalog.js';
@@ -18,16 +18,15 @@ export function lessonView(ctx, route) {
   const { catalog, store, runner } = ctx;
   const entry = catalog.lessonById.get(route.id);
   if (!entry) return null;
-  const { lesson, module, number, moduleNumber } = entry;
+  const { lesson, number } = entry;
   const index = catalog.lessons.indexOf(entry);
   const { prev, next } = catalog.neighbours(catalog.lessons, index);
   const toLink = (e) => (e ? { href: lessonHref(e.lesson.id), number: e.number, title: e.lesson.title } : null);
 
-  const chip = progressChip();
-  const syncChip = () => {
-    const c = catalog.count(entry.itemIds, store.isDone);
-    chip.update(c.done, c.total);
-  };
+  const labels = { prevLabel: 'Попередній урок', nextLabel: 'Наступний урок' };
+  const strip = exerciseStrip(entry.itemIds.map((id, i) => ({ id, href: lessonHref(lesson.id, `e${i + 1}`) })), lessonHref(lesson.id));
+  const syncStrip = () => strip.update(store.isDone);
+  const head = pageHead({ number, title: lesson.title, prev: toLink(prev), next: toLink(next), ...labels, extra: entry.itemIds.length ? [strip.el] : [] });
 
   const examples = lesson.examples.map((example) => exampleCard(ctx, example));
   const exercises = lesson.exercises.map((item, i) =>
@@ -51,27 +50,22 @@ export function lessonView(ctx, route) {
   const el = h(
     'article',
     { class: 'page lesson' },
-    pageHead({
-      crumbs: [['Огляд', '#/'], [`Модуль ${moduleNumber} · ${module.title}`, null]],
-      number,
-      title: lesson.title,
-      meta: entry.itemIds.length ? [chip.el] : [],
-    }),
     theory,
     assistant.btn && h('div', { class: 'theory-ask' }, assistant.btn, assistant.box),
     examples.length ? h('h2', { class: 'section-title' }, 'Приклади') : null,
     examples.map((e) => e.el),
     exercises.length ? h('h2', { class: 'section-title' }, 'Вправи') : null,
     exercises.map((e) => e.el),
-    pager(toLink(prev), toLink(next), { prevLabel: 'Попередній урок', nextLabel: 'Наступний урок', label: 'Сусідні уроки' }),
+    pager(toLink(prev), toLink(next), { ...labels, label: 'Сусідні уроки' }),
   );
 
-  syncChip();
-  const unsubscribe = store.subscribe(syncChip);
+  syncStrip();
+  const unsubscribe = store.subscribe(syncStrip);
   runner.prefetch([...lesson.examples.map((e) => e.code), ...lesson.exercises.map((e) => e.solution)].join('\n'));
 
   return {
     el,
+    head,
     title: `${number} ${lesson.title}`,
     update: (r) => r.name === 'lesson' && r.id === lesson.id,
     anchorId: (r) => (r.anchor ? `${lesson.id}/${r.anchor}` : null),

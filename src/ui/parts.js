@@ -42,22 +42,53 @@ export function meter(level, max = 5) {
   );
 }
 
-/** crumbs: [[текст, href|null], ...] */
-export function pageHead({ crumbs = [], number = null, title, meta = [] }) {
+/**
+ * Заголовок сторінки: стрілки до сусідів, номер, назва і все, що треба бачити під час прокрутки.
+ * Де він стоїть, у шапці чи над текстом, вирішує placeHead у main.js.
+ * prev/next = { href, number, title } або null; undefined в обох: стрілок немає.
+ */
+export function pageHead({ number = null, title, prev, next, prevLabel, nextLabel, extra = [] }) {
+  const arrow = (entry, name, label) =>
+    entry
+      ? h('a', { class: 'icon-btn', href: entry.href, title: `${entry.number} ${entry.title}`, 'aria-label': `${label}: ${entry.number} ${entry.title}` }, icon(name))
+      : h('span', { class: 'icon-btn is-off', 'aria-hidden': 'true' }, icon(name));
   return h(
-    'header',
+    'div',
     { class: 'page-head' },
-    crumbs.length
-      ? h(
-          'nav',
-          { class: 'crumbs', 'aria-label': 'Шлях' },
-          crumbs.map(([text, href], i) => [i ? h('span', { class: 'crumb-sep', 'aria-hidden': 'true' }, '/') : null, href ? h('a', { href }, text) : h('span', {}, text)]),
-        )
-      : null,
-    h('h1', { class: 'page-title' }, number ? h('span', { class: 'page-num' }, number) : null, title),
-    meta.length ? h('div', { class: 'page-meta' }, meta) : null,
+    prev === undefined && next === undefined ? null : h('div', { class: 'head-arrows' }, arrow(prev, 'left', prevLabel), arrow(next, 'right', nextLabel)),
+    h('h1', { class: 'page-title', title }, number ? h('span', { class: 'page-num' }, number) : null, title),
+    extra,
   );
 }
+
+/**
+ * Смужка вправ уроку: до теорії і до кожної вправи одним кліком, виконані позначено.
+ * items: [{ id, href }]; id збігається з id картки вправи.
+ */
+export function exerciseStrip(items, theoryHref) {
+  const links = items.map(({ id, href }, i) => h('a', { class: 'ex-link', href, onclick: () => scrollTo(id) }, String(i + 1)));
+  const el = h(
+    'nav',
+    { class: 'ex-strip', 'aria-label': 'Частини уроку' },
+    h('a', { class: 'ex-theory', href: theoryHref, onclick: () => window.scrollTo(0, 0) }, 'Теорія'),
+    h('span', { class: 'ex-label' }, 'Вправи'),
+    links,
+  );
+  return {
+    el,
+    update(isDone) {
+      items.forEach(({ id }, i) => {
+        const label = `Вправа ${i + 1}${isDone(id) ? ', виконано' : ''}`;
+        links[i].classList.toggle('is-done', isDone(id));
+        links[i].setAttribute('aria-label', label);
+        links[i].title = label;
+      });
+    },
+  };
+}
+
+// Повторний клік на ту саму вправу адреси не міняє, тому маршрутизатор його не бачить.
+const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
 
 /** Гортання між сусідами: prev/next = { href, number, title } або null. */
 export function pager(prev, next, { prevLabel, nextLabel, label }) {

@@ -58,7 +58,7 @@ const stepLineField = StateField.define({
 
 const theme = EditorView.theme({
   '&': { backgroundColor: 'var(--code-bg)', color: 'var(--code-fg)', fontSize: '13.5px' },
-  '.cm-content': { fontFamily: 'var(--font-mono)', padding: '10px 0', caretColor: 'var(--accent)' },
+  '.cm-content': { fontFamily: 'var(--font-mono)', padding: '10px 0 var(--sig-h)', caretColor: 'var(--accent)' },
   '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6' },
   '.cm-gutters': { backgroundColor: 'var(--code-gutter)', color: 'var(--muted)', border: 'none', borderRight: '1px solid var(--line)' },
   '.cm-activeLine': { backgroundColor: 'var(--code-active)' },

@@ -31,6 +31,15 @@ export function taskView(ctx, route) {
   };
 
   const chip = progressChip();
+  const labels = { prevLabel: 'Попередня задача', nextLabel: 'Наступна задача' };
+  const head = pageHead({
+    number,
+    title: task.title,
+    prev: toLink(prev),
+    next: toLink(next),
+    ...labels,
+    extra: [h('div', { class: 'page-meta' }, meter(level.level, maxLevel), chip.el)],
+  });
   const stepper = h('ol', { class: 'stepper', 'aria-label': 'Кроки задачі' });
   const host = h('div', { class: 'step-host' });
   let stepIndex = parseStep(route.step) ?? firstOpen();
@@ -111,18 +120,12 @@ export function taskView(ctx, route) {
   const el = h(
     'article',
     { class: 'page task' },
-    pageHead({
-      crumbs: [['Огляд', '#/'], [`Рівень ${level.level} · ${level.title}`, null]],
-      number,
-      title: task.title,
-      meta: [meter(level.level, maxLevel), chip.el],
-    }),
     task.skills?.length ? h('ul', { class: 'skills', 'aria-label': 'Навички' }, task.skills.map((s) => h('li', { class: 'skill' }, s))) : null,
     h('section', { class: 'prose story', html: task.story }),
     dataPanel,
     stepper,
     host,
-    pager(toLink(prev), toLink(next), { prevLabel: 'Попередня задача', nextLabel: 'Наступна задача', label: 'Сусідні задачі' }),
+    pager(toLink(prev), toLink(next), { ...labels, label: 'Сусідні задачі' }),
   );
 
   syncProgress();
@@ -132,6 +135,7 @@ export function taskView(ctx, route) {
 
   return {
     el,
+    head,
     title: `${number} ${task.title}`,
     update(r) {
       if (r.name !== 'task' || r.id !== task.id) return false;

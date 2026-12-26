@@ -6,9 +6,11 @@
   --font-body: 'Commissioner Variable', 'Commissioner', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Consolas, monospace;
 
-  --topbar-h: 60px;
+  --topbar-h: 52px;
   --sidebar-w: 304px;
   --page-w: 920px;
+  --main-pad: clamp(16px, 4vw, 56px);
+  --sig-h: 34px;
   --radius: 14px;
   --radius-s: 10px;
   --cell: 24px;
@@ -294,7 +296,7 @@ img {
 
 .main {
   min-width: 0;
-  padding: 36px clamp(16px, 4vw, 56px) 96px;
+  padding: 24px var(--main-pad) 96px;
   background-image:
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
@@ -358,14 +360,11 @@ img {
   text-overflow: ellipsis;
 }
 
-.topbar-spacer {
-  flex: 1;
-}
-
 .py-status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  max-width: 172px;
   height: 34px;
   padding: 0 12px;
   border: 1px solid var(--line);
@@ -429,6 +428,14 @@ img {
 
 .menu-btn {
   display: none;
+}
+
+/* Марка займає рівно бічну панель: заголовок сторінки починається там, де й сама сторінка. */
+@media (min-width: 900px) {
+  .brand {
+    flex: none;
+    width: calc(var(--sidebar-w) - 32px);
+  }
 }
 
 /* ---------- Бічна навігація ---------- */
@@ -750,38 +757,114 @@ img {
 
 /* ---------- Шапка сторінки ---------- */
 
+/* Над текстом: назва, під нею прогрес. */
 .page-head {
-  margin-bottom: 26px;
-}
-
-.crumbs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.crumbs a {
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.crumbs a:hover {
-  color: var(--accent);
-}
-
-.crumb-sep {
-  opacity: 0.6;
+  gap: 12px 16px;
+  margin-bottom: 22px;
 }
 
 .page-title {
+  flex: 1 0 100%;
   margin: 0;
   font: 600 clamp(1.5rem, 1.05rem + 1.4vw, 2.05rem) / 1.2 var(--font-display);
   letter-spacing: -0.015em;
   text-wrap: balance;
+}
+
+.page > .page-head > .head-arrows,
+.page > .page-head .ex-theory {
+  display: none;
+}
+
+/* У шапці: один рядок від лівого краю тексту сторінки. Місце праворуч не залежить від назви. */
+.topbar-slot {
+  flex: 1;
+  min-width: 0;
+  margin-left: max(var(--main-pad), (100% + 36px - var(--sidebar-w) - var(--page-w)) / 2);
+}
+
+.topbar-slot > .page-head {
+  flex-wrap: nowrap;
+  gap: 14px;
+  margin: 0;
+}
+
+.topbar-slot .page-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.head-arrows {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.head-arrows .icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.icon-btn.is-off {
+  background: none;
+  color: var(--line-strong);
+  cursor: default;
+}
+
+.ex-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.ex-label {
+  margin: 0 4px 0 8px;
+  color: var(--muted);
+}
+
+.page > .page-head .ex-label {
+  margin-left: 0;
+}
+
+.ex-link,
+.ex-theory {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 500 13px/1 var(--font-mono);
+  text-decoration: none;
+}
+
+.ex-theory {
+  padding: 0 10px;
+  font-family: var(--font-body);
+}
+
+.ex-link:hover,
+.ex-theory:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ex-link.is-done {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--surface);
 }
 
 .page-num {
@@ -795,7 +878,6 @@ img {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  margin-top: 14px;
 }
 
 .chip {
@@ -1117,7 +1199,6 @@ img {
 .exercise {
   margin-bottom: 18px;
   padding: 18px 20px 20px;
-  scroll-margin-top: calc(var(--topbar-h) + 16px);
 }
 
 .exercise.is-done {
@@ -1264,13 +1345,45 @@ img {
 
 /* ---------- Підказка аргументів ---------- */
 
-.cm-tooltip.cm-tooltip-hover {
-  border: 0;
-  background: none;
+/* Рядок підказки лежить на нижньому полі редактора, тому поява його нічого не зсуває. */
+.sig-dock {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: var(--sig-h);
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  font: 400 13px/1.45 var(--font-body);
+  pointer-events: none;
 }
 
-.sig,
-.cm-tooltip.sig {
+.sig-dock[hidden] {
+  display: none;
+}
+
+.sig-dock > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sig-dock > .sig-line {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.sig-dock > .sig-note {
+  flex: 0 0 auto;
+  max-width: 100%;
+  margin: 0;
+}
+
+.sig {
   max-width: min(640px, calc(100vw - 16px));
   padding: 7px 12px 8px;
   border: 1px solid var(--line-strong);
@@ -1317,14 +1430,9 @@ img {
   color: var(--ink);
 }
 
-.sig-arg,
 .sig-args dt {
   color: var(--accent);
   font: 500 12.5px/1.5 var(--font-mono);
-}
-
-.sig-arg {
-  margin-right: 8px;
 }
 
 .sig-args {
@@ -2522,7 +2630,6 @@ img {
   margin: 0 0 16px;
   padding: 0;
   list-style: none;
-  scroll-margin-top: calc(var(--topbar-h) + 12px);
 }
 
 .stepper-item {
@@ -3060,6 +3167,13 @@ img {
 
 /* ---------- Ширини ---------- */
 
+/* Найдовша назва і сім вправ у шапці на 1280: підпис перед номерами поступається місцем. */
+@media (max-width: 1359.98px) {
+  .topbar-slot .ex-label {
+    display: none;
+  }
+}
+
 @media (max-width: 1100px) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3092,6 +3206,10 @@ img {
     padding: 0 12px;
   }
 
+  .topbar-slot {
+    margin-left: 0;
+  }
+
   .menu-btn {
     display: inline-grid;
   }
@@ -3119,13 +3237,32 @@ img {
     display: none;
   }
 
+  .topbar {
+    gap: 8px;
+  }
+
   .py-status {
-    max-width: 150px;
     padding: 0 10px;
   }
 
   .main {
     padding: 24px 16px 72px;
+  }
+
+  :root {
+    --sig-h: 68px;
+  }
+
+  .sig-dock {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .sig-dock > .sig-note {
+    line-height: 1.3;
+    white-space: normal;
   }
 
   .theory,
