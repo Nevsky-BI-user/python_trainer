@@ -19,6 +19,8 @@ const wrong = (code, prelude = '') => createNames(table, prelude).unknown(code, 
 
 const pd = 'import pandas as pd\ndf = pd.DataFrame({"price": [1], "city": ["a"]})\n';
 
+const spark = 'from pyspark.sql import functions as F\ndf = spark.createDataFrame([("a", 1)], ["city", "price"])\n';
+
 /** Увесь код курсу: [номер, код, що виконано перед ним]. */
 const COURSE = [
   ...modules.flatMap((m) => m.lessons.flatMap((l) => [...l.examples.map((e) => [l.id, e.code, '']), ...l.exercises.map((e) => [l.id, e.solution, ''])])),
@@ -56,6 +58,15 @@ describe('варіанти під час набору', () => {
     ['параметр у тілі функції', 'def total(price):\n    return pr|', 'price'],
     ['змінна циклу', 'for word in ["a"]:\n    print(wo|', 'word'],
     ['українська розкладка', 'зкш|', 'print'],
+    ['метод таблиці Spark', `${spark}df.gr|`, 'groupBy'],
+    ['друге слово назви', `${spark}df.view|`, 'createOrReplaceTempView'],
+    ['функція Spark', `${spark}F.su|`, 'sum'],
+    ['метод колонки Spark', `${spark}df.city.is|`, 'isNull'],
+    ['читання в Spark', 'spark.read.c|', 'csv'],
+    ['колонка в F.col', `${spark}df.select(F.col("p|"))`, 'price'],
+    ['колонка після withColumn', `${spark}big = df.withColumn("tax", F.lit(1)).filter(df.price > 1)\nbig.orderBy("t|")`, 'tax'],
+    ['колонка у вікні', `${spark}from pyspark.sql.window import Window\nw = Window.partitionBy("c|")`, 'city'],
+    ['рядок таблиці після collect', `${spark}for row in df.collect():\n    print(row.as|`, 'asDict'],
     ['змінна з підготовки даних', 'or|', 'orders', 'orders = [1]'],
   ])('%s', (_, source, name, prelude) => {
     expect(names(source, prelude)[0]).toBe(name);
@@ -71,6 +82,8 @@ describe('варіанти під час набору', () => {
     ['число', '3a|'],
     ['порожнє місце', 'x = |'],
     ['середина слова', 'pr|int'],
+    ['текст у F.lit', `${spark}df.withColumn("x", F.lit("c|"))`],
+    ['формат дати', `${spark}df.select(F.date_format("city", "c|"))`],
   ])('мовчить: %s', (_, source) => {
     expect(options(source)).toBeNull();
   });
@@ -115,6 +128,8 @@ describe('невідомі імена', () => {
     ['одруківка в змінній', 'total = 5\nprint(totl)', 'totl', 'total'],
     ['одруківка у функції', 'pritn("a")', 'pritn', 'print'],
     ['забутий імпорт', 'df = pd.DataFrame({})', 'pd', 'import pandas as pd'],
+    ['забутий імпорт функцій Spark', 'df = spark.read.table("a")\ndf.select(F.col("x"))', 'F', 'from pyspark.sql import functions as F'],
+    ['забутий імпорт вікна', 'df = spark.read.table("a")\nw = Window.partitionBy("x")', 'Window', 'from pyspark.sql.window import Window'],
     ['набрано кирилицею', 'зкште("a")', 'зкште', 'print'],
   ])('%s: рядок підказки радить, що написати', (_, code, name, advice) => {
     const [[found, note]] = wrong(code);

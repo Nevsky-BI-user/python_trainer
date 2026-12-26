@@ -120,6 +120,26 @@ def _series(s):
     return _table("Series", [name], [_label(i) for i in part.index], [[cell(v)] for v in part], [len(s)], names)
 
 
+def _spark_cell(value):
+    """Порожнє й логічне так, як їх друкує show(): NULL, true, false."""
+    kind, text = cell(value)
+    return ["x", "NULL"] if value is None else [kind, text.lower() if isinstance(value, bool) else text]
+
+
+def _spark(kind, value):
+    """Таблиця Spark: рядки без номерів, бо індексу в ній немає."""
+    if kind == "DataFrame":
+        rows = value.collect()
+        part = [[_spark_cell(v) for v in tuple(row)[:MAX_COLS]] for row in rows[:MAX_ROWS]]
+        return _table(kind, value.columns[:MAX_COLS], None, part, [len(rows), len(value.columns)])
+    if kind == "Row" and hasattr(value, "__fields__"):
+        return {"t": kind, "pairs": [[["o", name], cell(v)] for name, v in list(zip(value.__fields__, value))[:MAX_PAIRS]], "n": len(value), "groups": True}
+    if kind == "GroupedData":
+        rows = value.count().collect()
+        return {"t": kind, "pairs": [[["o", _label(tuple(row)[:-1])], cell(row[-1])] for row in rows[:MAX_PAIRS]], "n": len(rows), "groups": True}
+    return {"t": kind, "c": ["o", _cut(_clean_repr(value), MAX_TEXT)]}
+
+
 def _seq(kind, values, total):
     return {"t": kind, "items": [cell(v) for v in values], "n": total}
 
@@ -133,7 +153,11 @@ def picture(value):
         return {"t": kind, "c": ["x", "NaN"] if _missing(plain) else [cell(plain)[0], _number(plain)]}
     if isinstance(plain, str):
         return {"t": "str", "c": ["s", _cut(plain, MAX_TEXT)], "n": len(plain)}
+    if module == "pyspark":
+        return _spark(kind, value)
     if isinstance(value, (list, tuple)):
+        if value and len(value) <= MAX_ROWS and all(hasattr(v, "__fields__") for v in value) and len(value[0]) <= MAX_COLS:
+            return _table(kind, list(value[0].__fields__), [str(i) for i in range(len(value))], [[cell(v) for v in row] for row in value], [len(value), len(value[0])])
         if value and len(value) <= MAX_ROWS and all(isinstance(v, dict) for v in value):
             cols = list(dict.fromkeys(k for v in value for k in v))
             if len(cols) <= MAX_COLS and any(len(v) > 1 for v in value):
@@ -635,7 +659,7 @@ def explain(payload):
     code = payload.get("code", "")
     prelude = payload.get("prelude") or []
     harness._preload([code, *prelude])
-    ns = {"__name__": "__main__", "input": harness._no_input}
+    ns = harness._namespace([code, *prelude])
     answer = {"steps": [], "pics": [], "nodes": [], "out": "", "error": None, "errorLine": None, "cut": False, "images": []}
     harness._close_figures()
 

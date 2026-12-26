@@ -78,20 +78,20 @@ function pairsView(pic, pick = []) {
 
 /**
  * Таблиця. paint: колір рядка (0..5 або null), keep: чи лишається рядок, fresh: нові колонки,
- * pick: номери клітинок, mask: логічна колонка поруч з рядками.
+ * pick: номери клітинок, mask: логічна колонка поруч з рядками. index null: рядки без номерів (Spark).
  */
 export function tableView(pic, { paint = null, keep = null, fresh = [], pick = null, mask = null } = {}) {
   const plain = pic.t === 'ndarray' || pic.t === 'list';
   const width = pic.cols.length;
   // Назва колонки стоїть над числами так само, як самі числа.
   const numeric = pic.cols.map((_, j) => pic.rows.some((r) => r[j][0] === 'n') && pic.rows.every((r) => ['n', 'x'].includes(r[j][0])));
-  const head = pic.t === 'Series' && !pic.cols[0] && !pic.names ? null : h('tr', {}, h('th', { class: 'vt-corner' }, pic.names ?? ''), pic.cols.map((c, j) => h('th', { class: [numeric[j] ? 'num' : '', fresh.includes(c) ? 'is-fresh' : ''].join(' ').trim() || null }, c)), mask ? h('th', { class: 'vt-mask' }) : null);
+  const head = pic.t === 'Series' && !pic.cols[0] && !pic.names ? null : h('tr', {}, pic.index && h('th', { class: 'vt-corner' }, pic.names ?? ''), pic.cols.map((c, j) => h('th', { class: [numeric[j] ? 'num' : '', fresh.includes(c) ? 'is-fresh' : ''].join(' ').trim() || null }, c)), mask ? h('th', { class: 'vt-mask' }) : null);
   const rows = pic.rows.map((row, i) => {
     const cls = [paint?.[i] != null ? `paint p${paint[i] % 6}` : '', keep && !keep[i] ? 'is-off' : ''].join(' ').trim();
     return h(
       'tr',
       { class: cls || null },
-      h('th', {}, pic.index[i]),
+      pic.index && h('th', {}, pic.index[i]),
       row.map((c, j) => h('td', { class: [`k-${c[0]}`, numeric[j] ? 'num' : '', pick?.includes(i * width + j) ? 'is-on' : '', fresh.includes(pic.cols[j]) ? 'is-fresh' : ''].join(' ').trim() }, cellNodes(c, false))),
       mask ? h('td', { class: `vt-mask k-${mask[i][0]}` }, mask[i][1]) : null,
     );

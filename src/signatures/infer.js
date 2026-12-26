@@ -2,9 +2,10 @@
 // Тип виразу визначається за текстом коду: імпорти, присвоєння, методи pandas. Коду не виконує,
 // тому працює на недописаному рядку і до завантаження Python. Таблиця сигнатур: table.json.
 import { pythonLanguage } from '@codemirror/lang-python';
+import { usesSpark } from '../runtime/spark.js';
 
-const MODULE_LABEL = { builtins: '', datetime: '', collections: '', io: '', numpy: 'np.', 'numpy.random': 'np.random.', pandas: 'pd.', 'matplotlib.pyplot': 'plt.' };
-const TYPE_LABEL = { StringMethods: 'Series.str', DatetimeProperties: 'Series.dt', TimedeltaProperties: 'Series.dt', PlotAccessor: 'df.plot', Generator: 'rng', Axes: 'ax', Figure: 'fig', SeriesRolling: 'Rolling', SeriesExpanding: 'Expanding', SeriesResampler: 'Resampler' };
+const MODULE_LABEL = { builtins: '', datetime: '', collections: '', io: '', numpy: 'np.', 'numpy.random': 'np.random.', pandas: 'pd.', 'matplotlib.pyplot': 'plt.', 'pyspark.sql': '', 'pyspark.sql.functions': 'F.', 'pyspark.sql.window': '', 'pyspark.sql.types': '' };
+const TYPE_LABEL = { StringMethods: 'Series.str', DatetimeProperties: 'Series.dt', TimedeltaProperties: 'Series.dt', PlotAccessor: 'df.plot', Generator: 'rng', Axes: 'ax', Figure: 'fig', SeriesRolling: 'Rolling', SeriesExpanding: 'Expanding', SeriesResampler: 'Resampler', SparkSession: 'spark', SparkFrame: 'df', DataFrameReader: 'spark.read', DataFrameWriter: 'df.write', Catalog: 'spark.catalog' };
 export const typeLabel = (name) => `${TYPE_LABEL[name] ?? name}.`;
 export const moduleLabel = (name) => MODULE_LABEL[name] ?? `${name}.`;
 const LITERALS = {
@@ -18,16 +19,21 @@ const COMMON = {
   pandas: ['Series', 'DataFrame', 'SeriesGroupBy', 'DataFrameGroupBy', 'Timestamp', 'DatetimeIndex', 'Index'],
   numpy: ['ndarray'],
   matplotlib: ['Axes', 'Figure'],
+  spark: ['SparkFrame', 'Column', 'GroupedData'],
 };
-const VECTORS = ['DataFrame', 'Series', 'ndarray', 'Index', 'DatetimeIndex'];
+const VECTORS = ['Column', 'DataFrame', 'Series', 'ndarray', 'Index', 'DatetimeIndex'];
 // Після цих методів у таблиці ті самі колонки.
 const SAME_COLUMNS = new Set(['copy', 'head', 'tail', 'sample', 'query', 'sort_values', 'sort_index', 'dropna', 'fillna', 'drop_duplicates', 'reset_index', 'nlargest', 'nsmallest', 'groupby', 'assign']);
+const SPARK_SAME_COLUMNS = new Set(['filter', 'where', 'orderBy', 'sort', 'limit', 'distinct', 'dropDuplicates', 'dropna', 'fillna', 'alias', 'cache', 'union', 'unionByName', 'groupBy', 'pivot']);
 const MAX_VARIANTS = 3;
 const MAX_DEPTH = 40;
 
 // Значення виразу: { kind: 'type' | 'class' | 'module' | 'function' | 'def' | 'tuple', ... }
 // Словник, записаний у коді, несе entries (ключ -> вузол значення), таблиця з відомими колонками columns.
 const type = (name, of) => ({ kind: 'type', name, of });
+// Імена, які дає середовище Spark (ноутбук Fabric і тренажер): їх не імпортують.
+const SPARK_NAMES = { spark: type('SparkSession'), display: { kind: 'function', label: '', name: 'display', entry: [[['df']], []] } };
+export const givenNames = (source) => (usesSpark(`${source.outer?.text ?? ''}\n${source.text}`) ? Object.keys(SPARK_NAMES) : []);
 const isScalar = (node) => ['String', 'Number', 'UnaryExpression'].includes(node?.name);
 const isType = (v, ...names) => v.kind === 'type' && names.includes(v.name);
 
@@ -136,7 +142,10 @@ export function createSignatures(table, prelude = '') {
     if (value.kind === 'type' && value.name === 'PlotAccessor') return [type('Axes')];
     if (value.kind !== 'function') return [];
     if (value.entry[1][0] === '(Figure, Axes)') return [{ kind: 'tuple', items: [[type('Figure')], [type('Axes')]] }];
-    return value.entry[1].map((name) => type(value.flat && name === 'Series' ? 'DataFrame' : name));
+    return value.entry[1].map((name) => {
+      const items = /^list\[(\w+)\]$/.exec(name);
+      return items ? type('list', [type(items[1])]) : type(value.flat && name === 'Series' ? 'DataFrame' : name);
+    });
   }
 
   /** Колонки таблиці після виклику, коли їх видно з коду; undefined: невідомі. */
@@ -146,8 +155,25 @@ export function createSignatures(table, prelude = '') {
       const entries = data?.entries ?? data?.of?.[0]?.entries;
       return entries && [...entries.keys()];
     }
+    if (callee.label === typeLabel('SparkSession') || callee.label === typeLabel('SparkFrame')) return sparkColumns(callee, args, source);
     if (!callee.columns || !SAME_COLUMNS.has(callee.name)) return undefined;
     return callee.name === 'assign' ? [...callee.columns, ...keywordNames(args, source)] : callee.columns;
+  }
+
+  /** Колонки таблиці Spark: зі списку чи рядка схеми, з назв у select, withColumn, withColumnRenamed, drop. */
+  function sparkColumns({ name, columns }, args, source) {
+    const given = children(args).filter((n) => n.name !== 'AssignOp' && n.nextSibling?.name !== 'AssignOp');
+    const texts = given.map((n) => (n.name === 'String' ? stringValue(slice(n, source)) : null));
+    if (name === 'createDataFrame') {
+      if (given[1]?.name === 'ArrayExpression') return children(given[1]).map((n) => stringValue(slice(n, source))).filter(Boolean);
+      return texts[1]?.split(',').map((part) => part.trim().split(/[\s:]/)[0]);
+    }
+    if (name === 'select' && texts.length && texts.every((t) => t && t !== '*')) return texts;
+    if (!columns) return undefined;
+    if (name === 'withColumn') return texts[0] ? [...new Set([...columns, texts[0]])] : columns;
+    if (name === 'withColumnRenamed') return columns.map((c) => (c === texts[0] ? (texts[1] ?? c) : c));
+    if (name === 'drop') return columns.filter((c) => !texts.includes(c));
+    return SPARK_SAME_COLUMNS.has(name) ? columns : undefined;
   }
 
   function member(value, name) {
@@ -155,13 +181,14 @@ export function createSignatures(table, prelude = '') {
       const inner = `${value.name}.${name}`;
       return table.modules[inner] ? [{ kind: 'module', name: inner }] : fromModule(value.name, name);
     }
-    if (value.kind === 'class') return method(value.name, name);
+    if (value.kind === 'class') return [...method(value.name, name), ...(table.types[value.name]?.attrs[name] ?? []).map((n) => type(n))];
     if (value.kind !== 'type' || !table.types[value.name]) return [];
     const { attrs } = table.types[value.name];
     if (Object.hasOwn(attrs, name)) return attrs[name].map((n) => ({ ...type(n), columns: value.columns }));
     const found = method(value.name, name).map((f) => ({ ...f, flat: value.flat, columns: value.columns }));
     if (found.length) return found;
     if (value.name === 'DataFrame') return [type('Series')]; // df.price
+    if (value.name === 'SparkFrame') return [type('Column')];
     return value.name === 'DataFrameGroupBy' ? [type('SeriesGroupBy')] : [];
   }
 
@@ -190,6 +217,7 @@ export function createSignatures(table, prelude = '') {
       if (index[0]?.name === 'Number' || key.some((v) => isType(v, 'str'))) return [column];
       return key.some((v) => isType(v, 'list', ...VECTORS)) ? [value] : [column, value];
     }
+    if (value.name === 'SparkFrame') return index[0]?.name === 'String' ? [type('Column')] : [value];
     if (value.name === 'DataFrame.loc') {
       const comma = node.getChild(',');
       if (!comma) return isScalar(index[0]) ? [type('Series')] : [type('DataFrame')];
@@ -210,7 +238,8 @@ export function createSignatures(table, prelude = '') {
     const visible = bindings(source).filter((b) => b.name === name && (!b.scope || (b.scope.from <= pos && pos <= b.scope.to)));
     const found = visible.findLast((b) => b.pos < pos) ?? visible[0];
     if (found) return bound(found, source, depth + 1);
-    return source.outer ? lookup(name, source.outer, Infinity, depth + 1) : fromModule('builtins', name);
+    if (source.outer) return lookup(name, source.outer, Infinity, depth + 1);
+    return Object.hasOwn(SPARK_NAMES, name) ? [SPARK_NAMES[name]] : fromModule('builtins', name);
   }
 
   function bound({ kind, node, path, name, params }, source, depth) {
@@ -236,6 +265,7 @@ export function createSignatures(table, prelude = '') {
     const visible = (b) => (b.scope ? b.scope.from <= pos && pos <= b.scope.to && b.pos < pos : b.pos < pos || inFunction);
     for (const b of bindings(source).filter(visible).reverse()) add(b, source, true);
     if (source.outer) for (const b of bindings(source.outer).filter((o) => !o.scope).reverse()) add(b, source.outer, false);
+    for (const name of givenNames(source)) if (!found.has(name)) found.set(name, { name, own: false, values: () => [SPARK_NAMES[name]] });
     return [...found.values()];
   }
 

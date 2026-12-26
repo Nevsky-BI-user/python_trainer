@@ -24,7 +24,10 @@ import matplotlib.figure
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import pyspark.sql as spark
 from pandas.api.typing import DataFrameGroupBy, Expanding, Resampler, Rolling, SeriesGroupBy
+from pyspark.sql import _known as known_spark
+from pyspark.sql.session import Catalog
 
 _dates = pd.Series(pd.to_datetime(["2026-01-01"]))
 
@@ -42,12 +45,26 @@ TYPES = {
     "StringMethods": type(pd.Series(["a"]).str), "DatetimeProperties": type(_dates.dt),
     "TimedeltaProperties": type((_dates - _dates).dt), "PlotAccessor": pd.Series.plot,
     "Axes": matplotlib.axes.Axes, "Figure": matplotlib.figure.Figure,
+    # Таблиця Spark має власну назву: DataFrame це pandas.
+    "SparkSession": spark.SparkSession, "SparkFrame": spark.DataFrame, "Column": spark.Column, "GroupedData": spark.GroupedData,
+    "Window": spark.Window, "WindowSpec": spark.WindowSpec, "Row": spark.Row, "Catalog": Catalog,
+    "DataFrameReader": spark.DataFrameReader, "DataFrameWriter": spark.DataFrameWriter,
 }
 
 MODULES = [
     "builtins", "math", "statistics", "random", "datetime", "re", "json", "collections", "itertools",
     "functools", "io", "csv", "time", "string", "numpy", "numpy.random", "pandas", "matplotlib.pyplot",
+    "pyspark", "pyspark.sql", "pyspark.sql.functions", "pyspark.sql.window", "pyspark.sql.types",
 ]
+
+# Модулі pyspark тренажера мають і внутрішні імена: у таблицю йдуть лише ті, що є у справжньому PySpark.
+PUBLIC = {
+    "pyspark": lambda name: False,
+    "pyspark.sql": lambda name: name in spark.__all__ and name != "DataFrame",
+    "pyspark.sql.functions": lambda name: name in known_spark.FUNCTIONS,
+    "pyspark.sql.window": lambda name: name in ("Window", "WindowSpec"),
+    "pyspark.sql.types": lambda name: name.endswith("Type") or name in ("StructField", "Row"),
+}
 
 # Python не віддає їхніх сигнатур, або віддає лише (*args, **kwargs). Взято з документації.
 # Ключ: «тип.метод» або «модуль:функція».
@@ -160,6 +177,19 @@ RETURNS = {
     "matplotlib.pyplot": {"subplots": ["(Figure, Axes)"], "figure": "Figure", "gca": "Axes", "gcf": "Figure", "subplot": "Axes"},
     "Axes": {"twinx": "Axes", "twiny": "Axes", "get_figure": "Figure"},
     "Figure": {"add_subplot": "Axes", "gca": "Axes"},
+    "SparkSession": {**dict.fromkeys(["createDataFrame", "sql", "table", "range"], "SparkFrame"), "*": None},
+    "SparkFrame": {"count": "int", "first": "Row", "head": "Row", **dict.fromkeys(["collect", "take", "tail"], "list[Row]"), "toPandas": "DataFrame",
+                   **dict.fromkeys(["groupBy", "groupby", "rollup", "cube"], "GroupedData"), "isEmpty": None,
+                   **dict.fromkeys(["show", "printSchema", "explain", "createOrReplaceTempView", "createTempView", "createGlobalTempView", "createOrReplaceGlobalTempView", "foreach"], None),
+                   "*": "SparkFrame"},
+    "Column": {"*": "Column"},
+    "GroupedData": {"pivot": "GroupedData", "*": "SparkFrame"},
+    "Window": {"*": "WindowSpec"},
+    "WindowSpec": {"*": "WindowSpec"},
+    "Row": {"asDict": "dict", "count": "int", "index": "int"},
+    "DataFrameReader": {**dict.fromkeys(["csv", "json", "parquet", "table", "load"], "SparkFrame"), "*": SELF},
+    "DataFrameWriter": {**dict.fromkeys(["csv", "json", "parquet", "save", "saveAsTable", "insertInto"], None), "*": SELF},
+    "pyspark.sql.functions": {"broadcast": "SparkFrame", "udf": None, "*": "Column"},
 }
 
 ATTRS = {
@@ -173,6 +203,8 @@ ATTRS = {
                                          "day_of_week", "day_of_year", "quarter", "days_in_month"], "Series"),
     "TimedeltaProperties": dict.fromkeys(["days", "seconds"], "Series"),
     "Axes": {"figure": "Figure"},
+    "SparkSession": {"read": "DataFrameReader", "catalog": "Catalog", "version": "str"},
+    "SparkFrame": {"columns": "list", "dtypes": "list", "write": "DataFrameWriter"},
 }
 
 
@@ -242,7 +274,7 @@ def _returns(owner, name, obj):
         return [found] if isinstance(found, str) else found or []
     if "*" in rules:
         found = rules["*"]
-        return [found] if isinstance(found, str) else found
+        return [found] if isinstance(found, str) else found or []
     note = getattr(obj, "__annotations__", {}).get("return")
     if not isinstance(note, str):
         return []
@@ -271,7 +303,7 @@ def _entry(owner, name, obj, method, drop_self):
 def _collect(owner, holder, method):
     out = {}
     for name in dir(holder):
-        if name.startswith("_") and not (owner == "PlotAccessor" and name == "__call__"):
+        if name.startswith("_") and not (owner == "PlotAccessor" and name == "__call__") or owner in PUBLIC and not PUBLIC[owner](name):
             continue
         raw = inspect.getattr_static(holder, name, None)
         obj = getattr(holder, name, None)
@@ -311,5 +343,5 @@ def build():
         table["types"][name] = {"methods": _collect(name, cls, True), "attrs": {**(known := as_list(ATTRS.get(name, {}))), **_values(cls, known)}}
     for name in MODULES:
         module = importlib.import_module(name)
-        table["modules"][name] = {"functions": _collect(name, module, False), "attrs": _values(module, {})}
+        table["modules"][name] = {"functions": _collect(name, module, False), "attrs": {} if name in PUBLIC else _values(module, {})}
     return json.dumps(table, ensure_ascii=False, separators=(",", ":"))

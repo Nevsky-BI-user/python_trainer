@@ -2,6 +2,7 @@
 // зупиняється перезапуском воркера (див. client.js).
 import harnessSource from './harness.py?raw';
 import explainSource from './explain.py?raw';
+import { installSpark, usesSpark, withImplied } from './spark.js';
 import { PYODIDE_INDEX_URL } from './version.js';
 
 // Файли задач: вантажиться лише той, який просить задача.
@@ -9,6 +10,7 @@ const DATA = import.meta.glob('../content/data/*.csv', { query: '?raw', import: 
 
 let pyodide = null;
 let runJson = null;
+let spark = null;
 
 const post = (msg) => self.postMessage(msg);
 
@@ -31,7 +33,12 @@ const ready = init().catch((err) => {
 
 const HEAVY = ['numpy', 'pandas', 'matplotlib'];
 
-async function loadPackagesFor(source) {
+async function loadPackagesFor(code) {
+  const source = withImplied(code);
+  if (usesSpark(source)) {
+    spark ??= import('./spark-files.js').then(({ files }) => installSpark(pyodide, files));
+    await spark;
+  }
   const wanted = HEAVY.filter((name) => new RegExp(`(^|\\n)\\s*(import|from)\\s+${name}\\b`).test(source));
   if (!wanted.length && !/(^|\n)\s*(import|from)\s+/.test(source)) return;
   let announced = false;

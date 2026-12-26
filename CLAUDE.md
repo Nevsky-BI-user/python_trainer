@@ -11,7 +11,7 @@ Vite 8 + ванільний JS (ES-модулі), CodeMirror 6, Pyodide 314.0.7 
   цитується у звіті.
 - Дрібна правка (текст, підпис, один елемент): `python scripts/check_layout.py --only
   <сторінка> --widths 1440 --no-python`, сторінки: home, lesson, task, sandbox, notfound,
-  head, help, chat, visuals, adaptive, mobile, canary, python. Частини йдуть одночасно з `--no-build` і
+  head, help, chat, visuals, adaptive, mobile, canary, python, spark. Частини йдуть одночасно з `--no-build` і
   різними `--port`.
 - Контент: `npm run verify -- --only <id>` (урок `l7-2`, модуль `m7`, рівень `p4`, задача `p4-1`).
 
@@ -47,6 +47,10 @@ Vite 8 + ванільний JS (ES-модулі), CodeMirror 6, Pyodide 314.0.7 
 - Версія Pyodide в `src/runtime/version.js` і `devDependencies.pyodide` однакова: її
   тримає тест `tests/content.test.js`. Міняються разом, після цього `npm run check`.
 - `harness.py` один для браузера і Node: правка поведінки перевірки йде лише туди.
+- PySpark у браузері це власний пакет `src/runtime/pyspark/`, а не справжній Spark. Еталон виводу й
+  помилок: Spark 4.1.4 з `ansi` вимкненим (Fabric Runtime 2.0). Зміна пакета чи код зі Spark у
+  контенті: звірка `scripts/spark/compare.py` у середовищі з Java і `pyspark`, нових розбіжностей 0.
+  Чого пакет не вміє, про те `UnsupportedInTrainer`, а не вигаданий результат.
 - Стоси рядків мають спільні колонки: ширина за вмістом рахується на весь стос
   (`fitColumn` у `src/ui/dom.js`, `--count-ch`, `--level-count-ch`), лічильники в `ch`
   з `tabular-nums`. Число стоїть одразу за найдовшою назвою стосу.

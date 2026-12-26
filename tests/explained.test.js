@@ -97,6 +97,7 @@ const TOPICS = [
   { name: 'groupby', home: 'l6-3', seen: /\bgroupby\b/ },
   { name: 'pivot', home: 'l8-1', seen: /\b(pivot_table|pivot|melt|crosstab)\b/ },
   { name: 'matplotlib', home: 'l9-1', seen: /\bplt\./ },
+  { name: 'pyspark', home: 'l10-1', seen: /\bspark\.|\bF\.\w|[Pp]y[Ss]park/ },
 ];
 
 describe('тема не з\'являється до уроку, який її пояснює', () => {

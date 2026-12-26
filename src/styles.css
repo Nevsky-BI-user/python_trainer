@@ -3207,7 +3207,8 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
 
 .module-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  /* До п'яти карток у ряд: десять модулів стають двома повними рядами. */
+  grid-template-columns: repeat(auto-fill, minmax(max(172px, (100% - 48px) / 5), 1fr));
   gap: 12px;
 }
 
@@ -3215,7 +3216,7 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 16px 18px 18px;
+  padding: 14px 16px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
@@ -3241,7 +3242,7 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
 
 .module-title {
   margin-top: 8px;
-  font: 600 15.5px/1.3 var(--font-display);
+  font: 600 14.5px/1.3 var(--font-display);
 }
 
 .module-meta {
