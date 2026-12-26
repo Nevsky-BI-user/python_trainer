@@ -109,14 +109,12 @@ function clip(text) {
 
 /**
  * Повідомлення учня: питання разом з тим, що в нього перед очима.
- * now: { place, about, state }: назва місця, його умова, код із запуском або видимий текст.
- * earlier: ті самі поля минулих питань розмови; удруге надсилається лише те, що змінилось.
+ * now: { about, state }: умова місця, код із запуском або видимий текст.
+ * last: минуле питання цієї розмови; удруге надсилається лише те, що змінилось.
  */
-export function questionText(question, { place, about = null, state = null }, earlier = []) {
-  const last = earlier.at(-1);
-  const same = last?.place === place;
-  const where = same ? null : earlier.some((m) => m.place === place) ? `Учень знову тут: ${place}.` : about;
-  const now = same && state && last.state === state ? 'Екран, код і результат ті самі, що й у минулому питанні.' : state;
+export function questionText(question, { about = null, state = null }, last = null) {
+  const where = last ? null : about;
+  const now = state && last?.state === state ? 'Екран, код і результат ті самі, що й у минулому питанні.' : state;
   return where || now ? join(where, now, `Питання: ${question}`) : question;
 }
 

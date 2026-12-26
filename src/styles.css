@@ -1550,6 +1550,19 @@ img {
   scrollbar-gutter: stable;
 }
 
+/* Смуги розмови і сторінки стоять впритул: видно ту, над чиєю областю курсор. */
+@media (hover: hover) {
+  .chat:not(:hover) .chat-log:not(:focus-visible),
+  :root:has(.chat:hover) {
+    scrollbar-color: transparent transparent;
+  }
+
+  /* Колір смуги успадковується, а ховається лише смуга сторінки. */
+  body {
+    scrollbar-color: auto;
+  }
+}
+
 .chat-log:focus-visible {
   outline-offset: -2px;
 }
@@ -1573,13 +1586,6 @@ img {
 .chat-question p {
   margin: 0;
   white-space: pre-wrap;
-}
-
-.chat-place {
-  display: block;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .chat-answer {

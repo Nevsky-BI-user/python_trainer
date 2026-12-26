@@ -33,14 +33,16 @@ export function lessonView(ctx, route) {
   };
   const head = pageHead({ number, title: lesson.title, prev: toLink(prev), next: toLink(next), ...labels, extra: entry.itemIds.length ? [strip.el] : [] });
 
-  const examples = lesson.examples.map((example) => exampleCard(ctx, example));
+  const examples = lesson.examples.map((example, i) =>
+    exampleCard(ctx, example, { id: `${lesson.id}/x${i + 1}`, from: { href: lessonHref(lesson.id, `x${i + 1}`), number, title: lesson.title } }),
+  );
   const exercises = lesson.exercises.map((item, i) =>
     createExercise(ctx, {
       id: exerciseId(lesson, i),
       item,
       badge: `Вправа ${i + 1}`,
       payload: (code) => exercisePayload(item, code),
-      about: { name: `Вправа ${i + 1}`, title: `Про вправу ${i + 1}`, text: exerciseAbout(entry, i) },
+      about: { title: `Про вправу ${i + 1}`, text: exerciseAbout(entry, i) },
       onPassed: (first) => {
         if (first && entry.itemIds.every(store.isDone)) ctx.toast(unlocked.length ? `Урок ${number} пройдено, далі практикум` : `Урок ${number} пройдено`);
       },
@@ -50,7 +52,7 @@ export function lessonView(ctx, route) {
   const theory = h('section', { class: 'prose theory', html: theoryHtml(lesson) });
   mountVisuals(theory, lesson);
   const reading = {
-    name: 'Теорія',
+    id: lesson.id,
     title: 'Про теорію',
     state: () => describeScreen([...theory.children, ...examples.map((e) => e.el)].filter((el) => seenPart(el) > 0).map((el) => el.innerText.trim())),
     prompts: PROMPTS,
@@ -78,7 +80,7 @@ export function lessonView(ctx, route) {
     head,
     title: `${number} ${lesson.title}`,
     update: (r) => r.name === 'lesson' && r.id === lesson.id,
-    assistant: { id: lesson.id, context: () => lessonContext(entry), places: () => [reading, ...exercises.map((e) => e.place)] },
+    assistant: { context: () => lessonContext(entry), places: () => [reading, ...exercises.map((e) => e.place)] },
     anchorId: (r) => (r.anchor ? `${lesson.id}/${r.anchor}` : null),
     destroy() {
       unsubscribe();
@@ -88,7 +90,7 @@ export function lessonView(ctx, route) {
   };
 }
 
-function exampleCard(ctx, example) {
+function exampleCard(ctx, example, { id, from }) {
   const body = h('div', { class: 'example-body' }, example.output ? h('pre', { class: 'out' }, example.output) : null);
   const runBtn = button('play', 'Запустити', 'small ghost');
   const sandboxBtn = button('terminal', 'У пісочницю', 'small ghost');
@@ -96,7 +98,7 @@ function exampleCard(ctx, example) {
   const steps = createSteps({ runner: ctx.runner, code: () => example.code, mark: (lines) => markLines(code, lines), cls: 'small ghost' });
   const el = h(
     'div',
-    { class: 'example' },
+    { class: 'example', id },
     h('div', { class: 'example-code' }, code),
     h(
       'div',
@@ -121,7 +123,7 @@ function exampleCard(ctx, example) {
   }
 
   runBtn.addEventListener('click', run);
-  sandboxBtn.addEventListener('click', () => ctx.openInSandbox(example.code));
+  sandboxBtn.addEventListener('click', () => ctx.openInSandbox(example.code, from));
 
   // Приклади з графіками будуються, коли доходять до екрана: картинок у контенті немає.
   let observer = null;

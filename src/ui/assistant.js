@@ -1,6 +1,7 @@
 // Асистент: стовпчик праворуч, що відкривається кнопкою в шапці з будь-якої сторінки (Ctrl+I) або
 // кнопкою «Запитати» у вправі. Питання стосується місця, яке зараз перед очима.
-// Розмова своя на кожну сторінку і живе, поки відкрита вкладка; сервер і ключ: scripts/assistant/.
+// Розмова своя на кожне місце (теорія, вправа, крок, приклад у пісочниці) і живе, поки відкрита вкладка;
+// сервер і ключ: scripts/assistant/.
 import { fill, h, seenPart } from './dom.js';
 import { icon } from './icons.js';
 import { renderInline, renderMarkdown } from './markdown.js';
@@ -19,22 +20,24 @@ const STOPPED = {
  * btn: кнопка в шапці, panel: порожній <aside>, main: сторінка, onOpen: () => void.
  * Повертає null там, де сервера немає, інакше { show(page), ask(place), close() }.
  *
- * page: { id, context: () => текст про сторінку, places: () => [place] }, перше місце типове.
- * place: { name, title, el, about, state: () => текст, prompts }: назва («Вправа 2»), підпис панелі
- * («Про вправу 2»), картка на сторінці або нічого, умова, код чи видимий текст, готові питання.
+ * page: { context: () => текст про сторінку, places: () => [place] }, перше місце типове.
+ * place: { id, title, el, about, state: () => текст, prompts, toCode }: чия розмова, підпис панелі
+ * («Про вправу 2»), картка на сторінці або нічого, умова, код чи видимий текст, готові питання,
+ * повернення в редактор (без коду немає).
  */
 export function createAssistant({ btn, panel, main, onOpen }) {
   if (!LOCAL) return null;
 
-  const talks = new Map(); // id сторінки → { thread, log, controller, problem, unsent, top }
+  const talks = new Map(); // id місця → { thread, log, controller, problem, unsent, top }
   let page = null;
   let talk = null;
-  let place = null; // місце, показане в підписі
+  let place = null; // місце, чия розмова зараз у відкритій панелі
   let touched = null; // вправа, до якої перейшли, де клацали чи писали
   let keyProblem = null;
   let returnTo = null;
 
   const title = h('h2', { class: 'chat-title' });
+  const codeBtn = button('left', 'До коду', 'small ghost', { title: 'До коду (Ctrl+I)' });
   const clearBtn = button('reset', null, 'ghost icon-only', { title: 'Нова розмова', 'aria-label': 'Нова розмова' });
   const closeBtn = button('close', null, 'ghost icon-only', { title: 'Закрити (Esc)', 'aria-label': 'Закрити асистента' });
   const chips = h('div', { class: 'chat-prompts' });
@@ -43,7 +46,7 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   const sendBtn = h('button', { class: 'btn primary icon-only', type: 'submit' });
   const form = h('form', { class: 'chat-form' }, input, sendBtn);
   const slot = h('div', { class: 'chat-slot' });
-  panel.append(h('header', { class: 'chat-head' }, title, clearBtn, closeBtn), slot, h('div', { class: 'chat-foot' }, chips, note, form));
+  panel.append(h('header', { class: 'chat-head' }, title, codeBtn, clearBtn, closeBtn), slot, h('div', { class: 'chat-foot' }, chips, note, form));
   btn.append(icon('chat'), h('span', {}, 'Асистент'));
   btn.hidden = false;
 
@@ -79,17 +82,30 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   /** Вправа, з якою щойно працювали, поки її видно; інакше та, до якої догорнули; інакше типове місце. */
   function findPlace() {
     const places = page.places();
-    if (touched && places.includes(touched) && seenPart(touched.el) > 1 / 3) return touched;
+    if (touched?.el && places.includes(touched) && seenPart(touched.el) > 1 / 3) return touched;
     const line = window.innerHeight * 0.45;
     return places.findLast((p) => p.el && p.el.getBoundingClientRect().top <= line) ?? places[0];
+  }
+
+  /** Панель закривають або показують інше місце: розмова запам'ятовує, де її читали. */
+  function leave() {
+    if (place) talk.top = talk.log.scrollTop;
+    place = null;
   }
 
   function syncPlace() {
     if (panel.hidden) return;
     const now = findPlace();
     if (now === place) return;
+    leave();
     place = now;
+    talk = talkOf(place.id);
+    slot.replaceChildren(talk.log);
+    talk.log.scrollTop = talk.top;
+    restoreUnsent();
+    sync();
     title.textContent = place.title;
+    codeBtn.hidden = !place.toCode;
     fill(chips, place.prompts.map((text) => h('button', { class: 'btn small', type: 'button', onclick: () => send(text) }, text)));
   }
 
@@ -97,19 +113,19 @@ export function createAssistant({ btn, panel, main, onOpen }) {
 
   async function send(text) {
     const question = text.trim();
+    syncPlace();
     const t = talk;
     if (!question || t.controller) return;
     t.controller = new AbortController();
     const { signal } = t.controller;
-    const { name, about, state } = findPlace();
-    const now = { place: name, about, state: state?.() ?? null };
-    const earlier = t.thread.filter((m) => m.role === 'user');
-    const elsewhere = name !== (earlier.at(-1)?.place ?? page.places()[0].name);
-    t.thread.push({ role: 'user', content: questionText(question, now, earlier), place: name, state: now.state });
+    touched = place; // поки вправу видно, прокрутка не відбирає її розмову
+    const now = { about: place.about, state: place.state?.() ?? null };
+    const last = t.thread.findLast((m) => m.role === 'user');
+    t.thread.push({ role: 'user', content: questionText(question, now, last), state: now.state });
     const request = { context: page.context(), messages: t.thread.map(({ role, content }) => ({ role, content })) };
     t.problem = null;
 
-    const asked = h('div', { class: 'chat-question' }, elsewhere ? h('span', { class: 'chat-place' }, name) : null, h('p', {}, question));
+    const asked = h('div', { class: 'chat-question' }, h('p', {}, question));
     const answer = h('div', { class: 'chat-answer prose' }, h('div', { class: 'result-pending' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Думаю'));
     t.log.querySelector('.chat-answer:last-child')?.style.removeProperty('min-height');
     t.log.append(asked, answer);
@@ -155,14 +171,14 @@ export function createAssistant({ btn, panel, main, onOpen }) {
       answer.remove();
       t.unsent = question;
     }
-    if (t === talk) restoreUnsent();
+    if (place && t === talk) restoreUnsent();
     sync();
   }
 
   function restoreUnsent() {
     if (talk.unsent && !input.value) input.value = talk.unsent;
     talk.unsent = '';
-    if (!panel.hidden) grow();
+    grow();
   }
 
   async function checkKey() {
@@ -199,8 +215,7 @@ export function createAssistant({ btn, panel, main, onOpen }) {
     btn.classList.toggle('is-on', open);
     if (!open) return;
     onOpen();
-    place = null;
-    talk.log.scrollTop = talk.top;
+    syncPlace();
     checkKey();
   }
 
@@ -215,14 +230,22 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   function close() {
     if (panel.hidden) return;
     const back = panel.contains(document.activeElement) || document.activeElement === btn;
-    talk.top = talk.log.scrollTop;
+    leave();
     setOpen(false);
     if (back) (returnTo?.isConnected && returnTo !== document.body ? returnTo : btn).focus({ preventScroll: true });
   }
 
   const toggle = () => (panel.hidden ? open() : close());
 
+  /** Назад у редактор. Панель лишається, якщо стоїть поруч із кодом, а не поверх нього. */
+  function backToCode() {
+    const { toCode } = place;
+    if (getComputedStyle(panel).position === 'fixed') close();
+    toCode();
+  }
+
   btn.addEventListener('click', toggle);
+  codeBtn.addEventListener('click', backToCode);
   closeBtn.addEventListener('click', close);
   clearBtn.addEventListener('click', () => {
     talk.thread.length = 0;
@@ -252,8 +275,9 @@ export function createAssistant({ btn, panel, main, onOpen }) {
       if (e.code !== 'KeyI' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || document.querySelector('dialog[open]')) return;
       e.preventDefault();
       e.stopPropagation();
-      if (panel.hidden || panel.contains(document.activeElement)) toggle();
-      else open();
+      if (panel.hidden || !panel.contains(document.activeElement)) open();
+      else if (place.toCode) backToCode();
+      else close();
     },
     true,
   );
@@ -274,20 +298,14 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   window.addEventListener('resize', watch);
 
   return {
-    /** Сторінка змінилась: своя розмова, недописане питання лишається в полі. */
+    /** Сторінка змінилась. Недописане питання лишається в полі. */
     show(next) {
-      if (talk && !panel.hidden) talk.top = talk.log.scrollTop;
+      leave();
       page = next;
-      talk = talkOf(page.id);
       touched = null;
-      place = null;
-      slot.replaceChildren(talk.log);
-      talk.log.scrollTop = talk.top;
-      restoreUnsent();
-      sync();
       syncPlace();
     },
-    /** Місце на сторінці змінилось без переходу: інший крок задачі. */
+    /** Місце на сторінці змінилось без переходу: інший крок задачі, початковий код пісочниці. */
     refresh: syncPlace,
     ask(about) {
       touched = about;
