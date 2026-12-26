@@ -99,7 +99,7 @@ export function taskView(ctx, route) {
       badge: `Крок ${i + 1} з ${total}`,
       title: step.title,
       payload: (code) => stepPayload(task, i, code),
-      about: { name: `Крок ${i + 1}`, title: `Про крок ${i + 1}`, text: stepAbout(entry, i) },
+      about: { title: `Про крок ${i + 1}`, text: stepAbout(entry, i) },
       onPassed: (first) => {
         renderStepper();
         const fresh = stepNav(i);
@@ -142,7 +142,7 @@ export function taskView(ctx, route) {
     el,
     head,
     title: `${number} ${task.title}`,
-    assistant: { id: task.id, context: () => taskContext(entry), places: () => [current.place] },
+    assistant: { context: () => taskContext(entry), places: () => [current.place] },
     update(r) {
       if (r.name !== 'task' || r.id !== task.id) return false;
       const i = parseStep(r.step) ?? stepIndex;

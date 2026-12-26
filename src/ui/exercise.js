@@ -18,7 +18,7 @@ const PROMPTS = ['З чого почати?', 'Що не так у моєму к
  *   badge: підпис картки («Вправа 2», «Крок 3 з 5»),
  *   title: необов'язкова назва (для кроків),
  *   payload: (code) => корисне навантаження для запуску,
- *   about: { name, title, text }: місце для асистента, «Вправа 2», «Про вправу 2» і умова,
+ *   about: { title, text }: місце для асистента, «Про вправу 2» і умова,
  *   onPassed: () => void (після зарахування),
  * }
  */
@@ -72,7 +72,7 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, ab
     solBox,
     result,
   );
-  const place = { name: about.name, title: about.title, el: card, about: about.text, state: () => describeAttempt({ code: editor.getValue(), last }), prompts: PROMPTS };
+  const place = { id, title: about.title, el: card, about: about.text, state: () => describeAttempt({ code: editor.getValue(), last }), prompts: PROMPTS, toCode: () => editor.reveal() };
 
   const editor = createEditor(host, {
     doc: store.getCode(id) ?? item.starter,

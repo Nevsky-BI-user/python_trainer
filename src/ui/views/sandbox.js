@@ -3,6 +3,7 @@ import { h } from '../dom.js';
 import { createEditor } from '../editor.js';
 import { createSteps } from '../steps.js';
 import { renderResult, renderPending, renderInfra } from '../result.js';
+import { icon } from '../icons.js';
 import { button, pageHead } from '../parts.js';
 import { describeAttempt, sandboxContext } from '../../core/assistant.js';
 
@@ -21,15 +22,27 @@ print(sales.sort_values("виручка", ascending=False))
 print("Разом:", sales["виручка"].sum())
 `;
 
+// { code, from }: код, з якого почали (за ним своя розмова з асистентом, правки її не міняють),
+// і приклад уроку, звідки прийшли: { href, number, title } або null.
+let opened = null;
+
+export function putInSandbox(store, code, from) {
+  opened = { code, from };
+  store.setCode(SANDBOX_ID, code);
+}
+
 export function sandboxView(ctx) {
   const { store, runner } = ctx;
+  const saved = store.getCode(SANDBOX_ID);
+  if (!opened || saved === undefined) opened = { code: saved ?? SANDBOX_DEFAULT, from: opened?.from ?? null };
+  const { from } = opened;
   const host = h('div', { class: 'editor-host' });
   const result = h('div', { class: 'result', 'aria-live': 'polite' });
   const runBtn = button('play', 'Запустити', 'primary', { title: 'Запустити (Ctrl+Enter)', 'aria-keyshortcuts': 'Control+Enter' });
   const resetBtn = button('reset', 'Початковий код', 'ghost');
 
   const editor = createEditor(host, {
-    doc: store.getCode(SANDBOX_ID) ?? SANDBOX_DEFAULT,
+    doc: saved ?? SANDBOX_DEFAULT,
     label: 'Пісочниця: редактор коду',
     onChange: (code) => {
       steps.close();
@@ -43,7 +56,8 @@ export function sandboxView(ctx) {
   const steps = createSteps({ runner, code: () => editor.getValue(), mark: (lines) => editor.markStep(lines) });
 
   let last = null;
-  const place = { name: 'Пісочниця', title: 'Про код у пісочниці', state: () => describeAttempt({ code: editor.getValue(), last }), prompts: PROMPTS };
+  const placeNow = () => ({ id: `${SANDBOX_ID}\n${opened.code}`, title: 'Про код у пісочниці', state: () => describeAttempt({ code: editor.getValue(), last }), prompts: PROMPTS, toCode: () => editor.reveal() });
+  let place = placeNow();
   const askBtn = ctx.assistant && button('chat', 'Запитати', 'ghost ask-btn', { title: 'Запитати асистента' });
 
   let busy = false;
@@ -75,6 +89,9 @@ export function sandboxView(ctx) {
     store.clearCode(SANDBOX_ID);
     result.replaceChildren();
     last = null;
+    opened = { code: SANDBOX_DEFAULT, from };
+    place = placeNow();
+    ctx.assistant?.refresh();
   });
 
   const el = h(
@@ -90,12 +107,14 @@ export function sandboxView(ctx) {
     ),
   );
 
+  const back = from && h('a', { class: 'btn small', href: from.href, title: `Назад до уроку ${from.number} ${from.title}` }, icon('left'), h('span', {}, `Урок ${from.number}`));
+
   runner.prefetch(editor.getValue());
   return {
     el,
-    head: pageHead({ title: 'Пісочниця' }),
+    head: pageHead({ title: 'Пісочниця', extra: [back] }),
     title: 'Пісочниця',
-    assistant: { id: SANDBOX_ID, context: sandboxContext, places: () => [place] },
+    assistant: { context: sandboxContext, places: () => [place] },
     destroy: () => editor.view.destroy(),
   };
 }

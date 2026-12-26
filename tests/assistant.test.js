@@ -150,19 +150,14 @@ describe('контекст асистента', () => {
   });
 
   it('питання несе місце і стан, удруге лише те, що змінилось', () => {
-    const two = { place: 'Вправа 2', about: 'УМОВА', state: 'КОД' };
-    const three = { place: 'Вправа 3', about: 'ІНША', state: 'КОД 3' };
+    const two = { about: 'УМОВА', state: 'КОД' };
     const first = questionText('чому?', two);
     for (const part of ['УМОВА', 'КОД', 'Питання: чому?']) expect(first).toContain(part);
-    expect(questionText('а далі?', two, [two])).not.toMatch(/УМОВА|КОД/);
-    const edited = questionText('а так?', { ...two, state: 'НОВИЙ' }, [two]);
+    expect(questionText('а далі?', two, two)).not.toMatch(/УМОВА|КОД/);
+    const edited = questionText('а так?', { ...two, state: 'НОВИЙ' }, two);
     expect(edited).toContain('НОВИЙ');
     expect(edited).not.toContain('УМОВА');
-    const back = questionText('повернімось', two, [two, three]);
-    expect(back).toContain('знову тут: Вправа 2');
-    expect(back).toContain('КОД');
-    expect(back).not.toContain('УМОВА');
-    expect(questionText('що таке цикл?', { place: 'Курс' })).toBe('що таке цикл?');
+    expect(questionText('що таке цикл?', {})).toBe('що таке цикл?');
   });
 });
 

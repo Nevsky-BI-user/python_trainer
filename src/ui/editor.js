@@ -135,6 +135,11 @@ export function createEditor(parent, { doc = '', starter = '', prelude = '', onC
       if (block.top < scrollTop || block.bottom > scrollTop + clientHeight) view.scrollDOM.scrollTop = block.top - clientHeight / 3;
     },
     focus: () => view.focus(),
+    /** Повернення до коду: курсор там, де був, редактор на екрані. */
+    reveal() {
+      view.dom.scrollIntoView({ block: 'nearest' });
+      view.focus();
+    },
   };
 }
 

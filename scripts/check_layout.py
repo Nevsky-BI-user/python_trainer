@@ -24,6 +24,7 @@
 """
 
 import argparse
+import base64
 import json
 import re
 import subprocess
@@ -925,6 +926,41 @@ def reading_stays(page, y):
     return {'checks': 2 * len(before), 'problems': problems}
 
 
+CONTRAST = """async (png) => {
+  const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob());
+  const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  const green = ctx.getImageData(0, 0, img.width, img.height).data.filter((_, i) => i % 4 === 1);
+  return green.reduce((a, b) => Math.max(a, b)) - green.reduce((a, b) => Math.min(a, b));
+}"""
+
+
+def scroll_bars(page):
+    """Смуги чату і сторінки стоять впритул: видно лише ту, над чиєю областю курсор."""
+    y = page.viewport_size['height'] / 2
+    spots = page.evaluate("""() => {
+      const log = document.querySelector('.chat-log'), r = log.getBoundingClientRect(), root = document.documentElement;
+      return {
+        long: log.scrollHeight > log.clientHeight && root.scrollHeight > root.clientHeight,
+        chat: { x: r.right - 11, y: r.top, width: 11, height: r.height },
+        page: { x: root.clientWidth, y: 0, width: innerWidth - root.clientWidth, height: innerHeight },
+        over: { чат: r.left + 40, урок: r.left - 200 },
+      };
+    }""")
+    if not spots['long']:
+        return {'checks': 1, 'problems': ['розмова або урок закороткі для перевірки смуг']}
+    problems = []
+    for over, x in spots['over'].items():
+        page.mouse.move(x, y)
+        page.wait_for_timeout(120)
+        for bar, name in (('chat', 'чат'), ('page', 'урок')):
+            # Смуга темніша за тло; без неї вся ділянка одного тону.
+            seen = page.evaluate(CONTRAST, base64.b64encode(page.screenshot(clip=spots[bar])).decode()) > 40
+            if seen != (name == over):
+                problems.append(f'курсор: {over}, смуга: {name}, видно: {seen}')
+    return {'checks': 4, 'problems': problems}
+
+
 def one_row(page):
     """Дії кожної вправи в одному ряду."""
     rows = page.evaluate("[...document.querySelectorAll('.actions')].map((a) => new Set([...a.querySelectorAll('.btn')].filter((b) => b.offsetWidth).map((b) => b.offsetTop)).size)")
@@ -957,7 +993,7 @@ def check_chat(rep, browser, base, widths, lesson, task, errors):
 
 
 def check_talk(rep, browser, base, w, lesson, task, errors):
-    """Розмова: про що питання, що надсилається, що лишається після переходу на іншу сторінку."""
+    """Розмова: про що питання, що надсилається; нова вправа, крок чи приклад починають порожню, стара чекає на своєму місці."""
     sent, held = [], []
     ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
     fake_assistant(ctx, sent)
@@ -988,14 +1024,19 @@ def check_talk(rep, browser, base, w, lesson, task, errors):
         page.keyboard.press('Control+i')
         page.keyboard.press('Control+i')
         page.wait_for_timeout(60)
-        keys.append(('Ctrl+I удруге закриває', page.locator('.chat').is_visible(), False))
+        keys.append(('Ctrl+I удруге: у код, панель на місці', ('cm-content' in focused(), page.locator('.chat').is_visible()), (True, True)))
+        page.keyboard.press('Control+i')
+        page.wait_for_timeout(60)
+        keys.append(('Ctrl+I утретє: знову питання', focused(), 'chat-input'))
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(60)
         rep.expect(f'{w} асистент: клавіші', keys)
 
         page.evaluate('window.scrollTo(0, 0)')
         mouse_click(page, '#chat-btn')
         seen = page.evaluate("document.querySelector('.theory > *').innerText.trim().slice(0, 60)")
         unseen = page.evaluate("document.querySelector('.theory > :last-child').innerText.trim().slice(0, 60)")
-        first = [('на початку уроку', title.inner_text(), 'Про теорію')]
+        first = [('на початку уроку', title.inner_text(), 'Про теорію'), ('теорія без «До коду»', page.locator('.chat-head').get_by_role('button', name='До коду').is_visible(), False)]
         page.locator('.chat-prompts .btn').first.click()
         page.locator('.chat-answer .code-static').wait_for()
         asked = sent[-1]['messages'][-1]['content']
@@ -1014,6 +1055,7 @@ def check_talk(rep, browser, base, w, lesson, task, errors):
             page.locator('.ex-link').nth(i).click()
             page.wait_for_timeout(120)
             named.append((f'перехід до вправи {i + 1}', title.inner_text(), f'Про вправу {i + 1}'))
+            named.append((f'вправа {i + 1}: чат порожній', (log.locator('.chat-question').count(), page.locator('.chat-prompts').is_visible()), (0, True)))
         rep.expect(f'{w} асистент: місце за прокруткою', named)
 
         card = page.locator('.card.exercise').nth(1)
@@ -1025,11 +1067,13 @@ def check_talk(rep, browser, base, w, lesson, task, errors):
                 ('умова вправи', "Вправа 2, її зараз розв'язує учень" in one, True),
                 ('код учня', 'x = 42' in one, True),
                 ('удруге без повтору', 'x = 42' in two or 'Еталонний' in two, False),
-                ('місце підписано один раз', page.locator('.chat-place').all_inner_texts(), ['Вправа 2']),
+                ('лише питання цієї вправи', log.locator('.chat-question').all_inner_texts(), ['чому?', 'а далі?']),
+                ('розмова про теорію не надсилається', len(sent[-1]['messages']), 3),
                 ('останнє питання зверху', page.evaluate("Math.abs([...document.querySelectorAll('.chat-question')].at(-1).getBoundingClientRect().top - document.querySelector('.chat-log').getBoundingClientRect().top - 14) <= 2"), True),
             ],
         )
         rep.add(f'{w} асистент: панель з розмовою', assistant_panel(page, w))
+        rep.add(f'{w} асистент: видно одну смугу прокрутки', scroll_bars(page))
         shot_view(page, f'{w}-chat-talk')
 
         ctx.unroute('**/api/assistant')
@@ -1047,7 +1091,10 @@ def check_talk(rep, browser, base, w, lesson, task, errors):
         go('/')
         other.append(('на огляді', title.inner_text(), 'Про курс'))
         go(route)
-        other += [('розмова уроку на місці', log.locator('.chat-question').count(), 4), ('відповідь прийшла без нас', log.locator('.chat-answer .code-static').count(), 4)]
+        other += [('розмова про теорію на місці', log.locator('.chat-question').count(), 1)]
+        page.locator('.ex-link').nth(1).click()
+        page.wait_for_timeout(120)
+        other += [('розмова вправи 2 на місці', log.locator('.chat-question').count(), 3), ('відповідь прийшла без нас', log.locator('.chat-answer .code-static').count(), 3)]
         rep.expect(f'{w} асистент: перехід між сторінками', other)
 
         ctx.unroute('**/api/assistant')
@@ -1057,8 +1104,93 @@ def check_talk(rep, browser, base, w, lesson, task, errors):
         page.locator('.chat-note code').wait_for()
         rep.expect(f'{w} асистент: помилка', [('питання лишається в полі', field.input_value(), 'що таке зріз?')])
         rep.add(f'{w} асистент: панель з помилкою', assistant_panel(page, w))
+        page.locator('.ex-link').nth(2).click()
+        page.wait_for_timeout(120)
+        rep.expect(f'{w} асистент: чужої помилки немає', [('примітка', page.locator('.chat-note').is_visible(), False)])
+        page.locator('.ex-link').nth(1).click()
+        page.wait_for_timeout(120)
         page.get_by_role('button', name='Нова розмова').click()
         rep.expect(f'{w} асистент: нова розмова', [('питань', log.locator('.chat-question').count(), 0), ('готові питання знову є', page.locator('.chat-prompts').is_visible(), True)])
+        page.close()
+    finally:
+        ctx.close()
+
+
+def check_sandbox_talk(rep, browser, base, w, lesson, errors):
+    """Пісочниця: інший приклад відкривається з порожнім чатом, той самий зі своєю розмовою."""
+    ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
+    fake_assistant(ctx, [])
+    try:
+        page = open_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
+        page.set_default_timeout(5000)
+        questions = page.locator('.chat-log .chat-question')
+
+        def example(i):
+            page.evaluate('(r) => { location.hash = r; }', f'#/lesson/{lesson["id"]}')
+            page.locator('.example').nth(i).get_by_role('button', name='У пісочницю').click()
+            page.wait_for_timeout(120)
+            if page.locator('dialog[open]').count():
+                page.click('#dialog-ok')
+            page.locator('.page.sandbox').wait_for()
+            page.wait_for_timeout(120)
+
+        example(0)
+        page.locator('.page.sandbox .ask-btn').click()
+        page.wait_for_timeout(120)
+        seen = [('«Запитати» відкриває', page.locator('.chat-title').inner_text(), 'Про код у пісочниці')]
+        page.locator('.chat-input').fill('поясни')
+        page.locator('.chat-input').press('Enter')
+        page.locator('.chat-answer .code-static').wait_for()
+        page.locator('.cm-content').click()
+        page.keyboard.type('# моя правка')
+        seen.append(('правка коду чат не чіпає', questions.count(), 1))
+        example(1)
+        seen.append(('інший приклад: порожньо', questions.count(), 0))
+        example(0)
+        seen.append(('той самий приклад: своя розмова', questions.count(), 1))
+        page.get_by_role('button', name='Початковий код').click()
+        page.wait_for_timeout(120)
+        if page.locator('dialog[open]').count():
+            page.click('#dialog-ok')
+        page.wait_for_timeout(120)
+        seen.append(('початковий код: порожньо', questions.count(), 0))
+        rep.expect(f'{w} асистент: приклади в пісочниці', seen)
+
+        # Довгий результат або розбір по кроках відсуває код за край екрана.
+        example(1)
+        page.evaluate("document.querySelector('.page.sandbox .result').style.minHeight = '2400px'")
+        to_code = page.locator('.chat-head').get_by_role('button', name='До коду')
+        ways = []
+        for width, stays in ((w, True), (1100, False)):
+            page.set_viewport_size({'width': width, 'height': 900})
+            for way, back in (('кнопка', lambda: to_code.click()), ('Ctrl+I', lambda: page.keyboard.press('Control+i'))):
+                page.locator('.cm-content').click(position={'x': 30, 'y': 12})
+                page.evaluate('window.scrollTo(0, 1600)')
+                page.keyboard.press('Control+i')
+                page.wait_for_timeout(80)
+                ways.append((f'{width} {way}: до питання', page.evaluate('document.activeElement.className'), 'chat-input'))
+                back()
+                page.wait_for_timeout(120)
+                ways.append((f'{width} {way}: код на екрані, курсор у ньому, панель', page.evaluate("""() => {
+                  const r = document.querySelector('.cm-editor').getBoundingClientRect();
+                  const seen = r.top >= document.querySelector('.topbar').getBoundingClientRect().bottom && r.bottom <= innerHeight;
+                  return [seen, document.activeElement.classList.contains('cm-content'), !document.querySelector('.chat').hidden];
+                }"""), [True, True, stays]))
+        rep.expect(f'{w} асистент: до коду і назад', ways)
+
+        for width in (WIDE, w):
+            page.set_viewport_size({'width': width, 'height': 900})
+            page.wait_for_timeout(80)
+            if not page.locator('.chat').is_visible():
+                mouse_click(page, '#chat-btn')
+            rep.add(f'{width} асистент, приклад у пісочниці: панель', assistant_panel(page, width))
+            rep.add(f'{width} асистент, приклад у пісочниці: заголовок', heads(page, width, ['/sandbox']))
+            rep.add(f'{width} асистент, приклад у пісочниці: ряд заголовка', probe(page, 'row', '.page-head', ':scope > *', ['center']))
+        shot_view(page, f'{w}-chat-sandbox-from-lesson')
+        page.locator('.page-head a').click()
+        page.wait_for_timeout(150)
+        gap = page.evaluate("Math.round(document.querySelectorAll('.example')[1].getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom)")
+        rep.expect(f'{w} пісочниця: назад до свого прикладу', [('приклад під шапкою', 0 <= gap <= 40, True)])
         page.close()
     finally:
         ctx.close()
@@ -1507,6 +1639,7 @@ def main():
                     print('Асистент', flush=True)
                     check_chat(rep, browser, base, (WIDE, 1440, 1680, 1920, 1100, 390), lesson, task, errors)
                     check_talk(rep, browser, base, 1440, lesson, task, errors)
+                    check_sandbox_talk(rep, browser, base, 1440, lesson, errors)
                     check_online(rep, browser, lesson, errors)
                 if want('adaptive'):
                     print('Проміжні ширини', flush=True)

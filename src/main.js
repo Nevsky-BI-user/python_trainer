@@ -16,7 +16,7 @@ import { createSidebar } from './ui/sidebar.js';
 import { homeView } from './ui/views/home.js';
 import { lessonView } from './ui/views/lesson.js';
 import { taskView } from './ui/views/task.js';
-import { sandboxView, SANDBOX_ID } from './ui/views/sandbox.js';
+import { putInSandbox, sandboxView, SANDBOX_ID } from './ui/views/sandbox.js';
 import { notFoundView } from './ui/views/notfound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -108,12 +108,12 @@ function confirmDialog(text, okLabel = 'Так') {
   });
 }
 
-async function openInSandbox(code) {
+async function openInSandbox(code, from) {
   const current = store.getCode(SANDBOX_ID);
   if (current !== undefined && current.trim() && current !== code) {
     if (!(await confirmDialog('Замінити код у пісочниці цим прикладом?', 'Замінити'))) return;
   }
-  store.setCode(SANDBOX_ID, code);
+  putInSandbox(store, code, from);
   location.hash = '#/sandbox';
 }
 
@@ -122,11 +122,10 @@ async function openInSandbox(code) {
 const assistant = createAssistant({ btn: $('chat-btn'), panel: $('assistant'), main, onOpen: () => setDrawer(false) });
 /** Сторінки без власної теми, огляд і 404: питання про курс загалом. */
 const COURSE = {
-  id: 'course',
   context: () => courseContext(catalog, store.isDone),
   places: () => [COURSE_PLACE],
 };
-const COURSE_PLACE = { name: 'Курс', title: 'Про курс', prompts: ['З чого почати?', 'Що мені пройти далі?', 'Навіщо аналітику Python?'] };
+const COURSE_PLACE = { id: 'course', title: 'Про курс', prompts: ['З чого почати?', 'Що мені пройти далі?', 'Навіщо аналітику Python?'] };
 
 /* ---------- Маршрутизація ---------- */
 
