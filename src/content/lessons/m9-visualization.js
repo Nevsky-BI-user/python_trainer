@@ -8,8 +8,20 @@ export default {
       theory: `<p>Графіки в Python малює <strong>matplotlib</strong>: <code>import matplotlib.pyplot as plt</code>. Кожна команда <code>plt.*</code> домальовує щось на поточний графік, <code>plt.show()</code> показує результат. У тренажері картинка з'являється під кодом.</p>
 <p><code>plt.plot(x, y)</code> малює <strong>лінію</strong>: для зміни в часі, коли точки йдуть по порядку і проміжки між ними щось означають. <code>marker="o"</code> позначає самі точки. <code>plt.bar(categories, values)</code> малює <strong>стовпці</strong>: для порівняння окремих категорій (міста, товари, канали). Для довгих назв зручніші горизонтальні стовпці <code>plt.barh(categories, values)</code>.</p>
 <p>Підписи: <code>plt.title("Виручка за місяць, тис. грн")</code>, <code>plt.xlabel(...)</code>, <code>plt.ylabel(...)</code>. Одиниці пишуть у назві чи підписі осі один раз, а не біля кожного числа. Графік без одиниць змушує вгадувати, гривні це чи штуки.</p>
+<figure data-visual="anatomy"></figure>
 <p>Стовпці завжди від нуля: висота стовпця і є значення, обрізана вісь робить різницю 5% схожою на двократну. matplotlib сам починає стовпці з нуля, не ламай це через <code>plt.ylim</code>.</p>
 <p>Категорії сортують перед показом: від більшого до меншого в <code>bar</code>; у <code>barh</code> перша категорія малюється внизу, тож для «найбільший зверху» сортують за зростанням. Порядок спершу задають у даних (<code>sorted</code>, <code>sort_values</code>), а потім малюють.</p>`,
+      visuals: {
+        anatomy: {
+  kind: 'plot',
+  code: `import matplotlib.pyplot as plt
+plt.plot(["січ", "лют", "бер", "кві"], [120, 150, 135, 180], marker="o")
+plt.title("Виручка, тис. грн")
+plt.xlabel("Місяць")
+plt.ylabel("тис. грн")`,
+  marks: [['(1.5, 142.5)', 'plt.plot(x, y)', 'лінія'], ['(1, 156)', 'marker="o"', 'точка на кожне значення'], ['ax.title', 'plt.title(...)', 'заголовок'], ['ax.xaxis.label', 'plt.xlabel(...)', 'підпис осі X'], ['ax.yaxis.label', 'plt.ylabel(...)', 'підпис осі Y']],
+},
+      },
       examples: [
         {
           code: `import matplotlib.pyplot as plt
@@ -212,8 +224,32 @@ expect(ax.get_title() == "Топ-5 товарів, тис. грн", "Назва 
       title: 'Розподіли і зв\'язки',
       theory: `<p><strong>Гістограма</strong> <code>plt.hist(values, bins=10)</code> ділить діапазон значень на кошики і показує, скільки значень потрапило в кожен. Вона відповідає на питання «які чеки типові, а які рідкісні». <code>bins</code> задає кількість кошиків або список меж: <code>bins=[0, 500, 1000, 2000]</code>.</p>
 <p>Кількість кошиків змінює картинку: замало, і все зливається в одну гору; забагато, і з'являється шум. Почни з 10-20 і подивись, чи форма стабільна. Кошики роблять однакової ширини: висота стовпця це кількість, і ширший кошик виглядав би більшим, ніж є. Межі з кроком зручно будувати через <code>np.arange(0, max + крок, крок)</code>. <code>edgecolor="white"</code> відділяє стовпці один від одного.</p>
+<figure data-visual="hist"></figure>
 <p><strong>Діаграма розсіювання</strong> <code>plt.scatter(x, y)</code> ставить точку на кожен рядок і показує зв'язок двох чисел: чи ростуть продажі разом з рекламою, чи є окремі точки, що випадають. <code>alpha=0.6</code> робить точки напівпрозорими, і видно, де вони накладаються.</p>
-<p><strong>Ящик з вусами</strong> <code>plt.boxplot([група1, група2], tick_labels=["A", "B"])</code> стискає розподіл до п'яти чисел: лінія всередині ящика це медіана, межі ящика це перший і третій квартилі, вуса тягнуться до найдальших звичайних значень, окремі кружки це викиди. Кілька ящиків поруч порівнюють групи краще, ніж кілька гістограм.</p>`,
+<p><strong>Ящик з вусами</strong> <code>plt.boxplot([група1, група2], tick_labels=["A", "B"])</code> стискає розподіл до п'яти чисел: лінія всередині ящика це медіана, межі ящика це перший і третій квартилі, вуса тягнуться до найдальших звичайних значень, окремі кружки це викиди. Кілька ящиків поруч порівнюють групи краще, ніж кілька гістограм.</p>
+<figure data-visual="boxplot"></figure>
+<p>Дані в прикладах випадкові. <code>rng = np.random.default_rng(42)</code> створює генератор, число 42 робить результат однаковим при кожному запуску. <code>rng.normal(loc=100, scale=15, size=200)</code> дає 200 чисел довкола 100 з розкидом 15, <code>rng.uniform(0, 10, 50)</code> дає 50 чисел рівномірно від 0 до 10, <code>rng.gamma(shape=3, scale=250, size=400)</code> дає додатні числа з довгим хвостом праворуч, як у чеків.</p>
+<p>На графік можна додати вертикальну лінію, наприклад медіану: <code>plt.axvline(x, color="red", label="Медіана")</code>. Підписи з <code>label</code> показує <code>plt.legend()</code>.</p>`,
+      visuals: {
+        hist: {
+  kind: 'plot',
+  code: `import numpy as np
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(42)
+values = rng.gamma(shape=3, scale=250, size=400)
+plt.hist(values, bins=np.arange(0, 2500 + 250, 250), edgecolor="white")
+plt.axvline(np.median(values), color="red", label="Медіана")
+plt.legend()`,
+  marks: [['(1125, 50)', 'висота стовпця', 'скільки значень потрапило в кошик'], ['(750, 0)', 'bins', 'межі кошиків, крок однаковий'], ['(float(np.median(values)), 60)', 'plt.axvline(x)', 'вертикальна лінія'], ['ax.get_legend()', 'plt.legend()', 'підписи з label']],
+},
+        boxplot: {
+  kind: 'plot',
+  code: `import matplotlib.pyplot as plt
+values = [12, 15, 18, 20, 22, 24, 27, 30, 34, 60]
+plt.boxplot([values], tick_labels=["A"])`,
+  marks: [['(1.075, 23)', 'лінія в ящику', 'медіана: половина значень нижче'], ['(1.075, 18.5)', 'низ ящика', 'перший квартиль: чверть значень нижче'], ['(1.075, 29.25)', 'верх ящика', 'третій квартиль: чверть значень вище'], ['(1.0375, 34)', 'вус', 'найдальше звичайне значення'], ['(1.04, 60)', 'кружок', 'викид']],
+},
+      },
       examples: [
         {
           code: `import numpy as np
@@ -440,9 +476,27 @@ expect([t.get_text() for t in legend.get_texts()] == ["Центр", "Вокза�
       title: 'Кілька графіків і оформлення',
       theory: `<p>Для кількох графіків на одній картинці використовують об'єктний підхід: <code>fig, axes = plt.subplots(1, 2, figsize=(10, 4))</code>. <code>fig</code> це вся картинка, <code>axes</code> це масив областей. На кожній малюють її методами: <code>axes[0].plot(...)</code>, <code>axes[1].bar(...)</code>. Підписи тут через <code>set_</code>: <code>ax.set_title</code>, <code>ax.set_xlabel</code>, <code>ax.set_ylabel</code>.</p>
 <p><code>label="План"</code> у виклику малювання і <code>ax.legend()</code> додають легенду. Легенда потрібна, коли на області кілька рядів; для одного ряду досить назви. <code>ax.grid(axis="y", alpha=0.3)</code> додає світлі горизонтальні лінії, по яких легше зчитати значення.</p>
+<figure data-visual="anatomy"></figure>
 <p><code>ax.bar_label(ax.containers[0])</code> пише значення над кожним стовпцем. Коли стовпців небагато, точні числа на них корисніші за вісь Y.</p>
 <p><code>sharey=True</code> (або <code>sharex=True</code>) дає областям спільну шкалу. Без неї кожна область підбирає свою, і стовпець 300 ліворуч може виглядати вищим за 500 праворуч. Порівнювані графіки малюють на спільній шкалі.</p>
 <p><code>ax2 = ax.twinx()</code> додає другу вісь Y справа з тією ж віссю X: наприклад, виручка в гривнях стовпцями і маржа у відсотках лінією. Підписуй обидві осі, інакше не зрозуміло, яке число до якої шкали. <code>fig.tight_layout()</code> наприкінці розсуває області, щоб підписи не налазили один на одного.</p>`,
+      visuals: {
+        anatomy: {
+  kind: 'plot',
+  size: [8, 3.6],
+  code: `import matplotlib.pyplot as plt
+fig, axes = plt.subplots(1, 2)
+axes[0].plot([1, 2, 3, 4], [100, 120, 110, 150], label="План")
+axes[0].plot([1, 2, 3, 4], [90, 125, 105, 160], label="Факт")
+axes[0].set_title("Продажі")
+axes[0].legend()
+axes[0].grid(axis="y", alpha=0.3)
+bars = axes[1].bar(["Київ", "Львів", "Одеса"], [42, 30, 25])
+axes[1].bar_label(bars)
+axes[1].set_title("Міста")`,
+  marks: [['(3.8, 95, axes[0])', 'axes[0]', 'перша область'], ['(2.2, 40, axes[1])', 'axes[1]', 'друга область'], ['axes[0].title', 'ax.set_title(...)', 'заголовок області'], ['axes[0].get_legend()', 'ax.legend()', 'легенда з label'], ['(1, 140, axes[0])', 'ax.grid(axis="y")', 'горизонтальні лінії'], ['axes[1].texts[2]', 'ax.bar_label(...)', 'число над стовпцем']],
+},
+      },
       examples: [
         {
           code: `import matplotlib.pyplot as plt
@@ -710,10 +764,22 @@ for a in axes:
       id: 'l9-4',
       title: 'Графіки з pandas',
       theory: `<p>У Series і DataFrame є метод <code>.plot()</code>, що малює через ту саму matplotlib. Індекс іде на вісь X, значення на вісь Y, а кожна колонка DataFrame стає окремою лінією з легендою. Вид задає <code>kind</code>: <code>"line"</code>, <code>"bar"</code>, <code>"barh"</code>, <code>"hist"</code>, <code>"scatter"</code>, або коротка форма <code>df.plot.bar()</code>.</p>
+<figure data-visual="frame"></figure>
 <p>Метод повертає область (<code>ax</code>), тож підписи доробляють як завжди: <code>ax = s.plot(kind="bar", title="Продажі, тис. грн")</code>, далі <code>ax.set_ylabel(...)</code>. Назву осі X pandas бере з назви індексу.</p>
 <p>Головна звичка: спершу підготуй дані, потім малюй. <code>df.groupby("city")["amount"].sum().sort_values(ascending=False).plot(kind="bar")</code>: агрегат, сортування, графік в одному ланцюжку. Порядок стовпців такий самий, як порядок рядків у Series.</p>
 <p><code>df.plot.bar(stacked=True)</code> складає колонки DataFrame одна на одну: висота стовпця це підсумок рядка, сегменти показують склад. Дані для нього зручно готувати через <code>pivot_table</code>: рядки стануть стовпцями, колонки сегментами. Легенда часто накриває найвищий стовпець, тому її виносять праворуч: <code>ax.legend(bbox_to_anchor=(1, 1), loc="upper left")</code>.</p>
 <p>Пастка: <code>DataFrame.plot()</code> щоразу створює нову картинку, а <code>Series.plot()</code> малює на поточній. Щоб керувати, куди йде графік, створи області самостійно і передай: <code>fig, axes = plt.subplots(1, 2)</code>, далі <code>df.plot(ax=axes[0])</code>.</p>`,
+      visuals: {
+        frame: {
+  kind: 'plot',
+  table: 'df',
+  code: `import pandas as pd
+import matplotlib.pyplot as plt
+df = pd.DataFrame({"план": [100, 120, 130], "факт": [90, 125, 150]}, index=["січ", "лют", "бер"])
+df.plot(marker="o", ax=plt.gca())`,
+  marks: [['[t for t in ax.get_xticklabels() if t.get_text() == "січ"][0]', 'індекс', 'вісь X'], ['(1.5, 125)', 'df["план"]', 'перша лінія'], ['(1.5, 137.5)', 'df["факт"]', 'друга лінія'], ['ax.get_legend()', 'назви колонок', 'легенда']],
+},
+      },
       examples: [
         {
           code: `import pandas as pd

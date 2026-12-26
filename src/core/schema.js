@@ -4,13 +4,16 @@ const FORBIDDEN = /[\u2013\u2014]/;
 
 const KEYS = {
   module: ['id', 'title', 'lessons'],
-  lesson: ['id', 'title', 'theory', 'examples', 'exercises'],
+  lesson: ['id', 'title', 'theory', 'visuals', 'examples', 'exercises'],
   example: ['code', 'output', 'images'],
   exercise: ['task', 'starter', 'solution', 'expected', 'check', 'hint'],
   level: ['id', 'level', 'title', 'description', 'tasks'],
   task: ['id', 'title', 'story', 'setup', 'skills', 'steps'],
   step: ['title', 'task', 'starter', 'solution', 'expected', 'check', 'hint'],
 };
+
+/** Види малюнків теорії: рахує scripts/lib/visuals.py, малює src/ui/visuals.js. */
+export const VISUAL_KINDS = ['parts', 'cells', 'flow', 'chain', 'branch', 'trace', 'rows', 'table', 'frames', 'axis', 'venn', 'groups', 'plot'];
 
 export function validateContent({ modules, levels }) {
   const problems = [];
@@ -56,6 +59,13 @@ export function validateContent({ modules, levels }) {
       need(lesson, 'title', lw);
       need(lesson, 'theory', lw);
       uniq(lesson.id, lw);
+      const marks = [...String(lesson.theory).matchAll(/<figure data-visual="([^"]*)"><\/figure>/g)].map(([, key]) => key);
+      const drawn = Object.keys(lesson.visuals ?? {});
+      if (!drawn.length) problems.push(`${lw}: у теорії немає жодного малюнка (visuals)`);
+      if (marks.join() !== drawn.join()) problems.push(`${lw}: позначки <figure data-visual> у теорії (${marks.join(', ')}) не збігаються з visuals (${drawn.join(', ')})`);
+      for (const [key, spec] of Object.entries(lesson.visuals ?? {})) {
+        if (!VISUAL_KINDS.includes(spec.kind)) problems.push(`${lw}/${key}: невідомий вид малюнка ${spec.kind}`);
+      }
       if (!Array.isArray(lesson.examples)) problems.push(`${lw}: examples має бути масивом`);
       for (const [i, ex] of (lesson.examples || []).entries()) {
         const xw = `${lw}/x${i + 1}`;

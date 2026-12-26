@@ -6,6 +6,7 @@ import { createExercise } from '../exercise.js';
 import { meter, pageHead, pager, progressChip } from '../parts.js';
 import { taskHref } from '../router.js';
 import { stepPayload } from '../../core/evaluate.js';
+import { stepContext } from '../../core/assistant.js';
 
 export function taskView(ctx, route) {
   const { catalog, store, runner } = ctx;
@@ -85,6 +86,7 @@ export function taskView(ctx, route) {
       badge: `Крок ${i + 1} з ${total}`,
       title: step.title,
       payload: (code) => stepPayload(task, i, code),
+      context: () => stepContext(entry, i),
       onPassed: (first) => {
         renderStepper();
         const fresh = stepNav(i);

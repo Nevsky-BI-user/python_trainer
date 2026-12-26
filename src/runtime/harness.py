@@ -220,4 +220,8 @@ def run(payload):
 
 
 def run_json(payload_json):
-    return json.dumps(run(json.loads(payload_json)), ensure_ascii=False)
+    payload = json.loads(payload_json)
+    if payload.get("explain"):
+        from trainer_explain import explain  # розбір по кроках, лежить поруч: explain.py
+        return json.dumps(explain(payload), ensure_ascii=False)
+    return json.dumps(run(payload), ensure_ascii=False)

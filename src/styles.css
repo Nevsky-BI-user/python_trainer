@@ -51,6 +51,15 @@
   --code-inline: rgba(36, 86, 214, 0.08);
   --code-inline-ink: #1d3f9e;
   --err-line: rgba(194, 55, 45, 0.13);
+  --step-line: var(--marker-soft);
+
+  /* Групи й ключі таблиць: той самий колір, той самий рядок. */
+  --g0: rgba(48, 104, 232, 0.17);
+  --g1: rgba(236, 146, 28, 0.22);
+  --g2: rgba(32, 156, 92, 0.18);
+  --g3: rgba(212, 66, 146, 0.16);
+  --g4: rgba(132, 90, 220, 0.18);
+  --g5: rgba(20, 156, 176, 0.18);
 
   --tk-keyword: #6a37c8;
   --tk-string: #17793c;
@@ -885,6 +894,7 @@ img {
   background: var(--code-inline);
   color: var(--code-inline-ink);
   font: 500 0.87em/1.5 var(--font-mono);
+  overflow-wrap: break-word;
 }
 
 .prose pre {
@@ -935,7 +945,6 @@ img {
 
 .code-static {
   margin: 0;
-  overflow-x: auto;
   padding: 14px 18px;
   background: var(--code-bg);
   color: var(--code-fg);
@@ -944,7 +953,33 @@ img {
 }
 
 .code-static code {
+  display: block;
   font: inherit;
+}
+
+/* Довгий рядок переноситься з відступом, прокрутки в коді немає. */
+.code-static .line {
+  display: block;
+  padding-left: calc((var(--indent, 0) + 2) * 1ch);
+  text-indent: calc((var(--indent, 0) + 2) * -1ch);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code-static .line.is-now {
+  margin: 0 -18px 0 -18px;
+  padding-right: 18px;
+  padding-left: calc((var(--indent, 0) + 2) * 1ch + 18px);
+  background: var(--step-line);
+  box-shadow: inset 3px 0 0 var(--marker);
+}
+
+/* Лігатури зливають «::», «!=» і «>=» в один знак: видно не те, що треба набрати.
+   !important, бо кожен скорочений запис font повертає їх назад. */
+*,
+*::before,
+*::after {
+  font-variant-ligatures: none !important;
 }
 
 .tok-keyword {
@@ -1033,6 +1068,8 @@ img {
 .out {
   margin: 0;
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
   color: var(--ink);
   font: 400 13px/1.55 var(--font-mono);
   white-space: pre;
@@ -1225,6 +1262,181 @@ img {
   border-radius: 8px;
 }
 
+/* ---------- Підказка аргументів ---------- */
+
+.cm-tooltip.cm-tooltip-hover {
+  border: 0;
+  background: none;
+}
+
+.sig,
+.cm-tooltip.sig {
+  max-width: min(640px, calc(100vw - 16px));
+  padding: 7px 12px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 400 13px/1.45 var(--font-body);
+  box-shadow: var(--shadow-l);
+}
+
+.sig-popup {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.sig-item + .sig-item {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.sig-line {
+  color: var(--muted);
+  font: 400 12.5px/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.sig-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sig-param.is-active {
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.sig-note {
+  margin-top: 2px;
+  color: var(--ink);
+}
+
+.sig-arg,
+.sig-args dt {
+  color: var(--accent);
+  font: 500 12.5px/1.5 var(--font-mono);
+}
+
+.sig-arg {
+  margin-right: 8px;
+}
+
+.sig-args {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 6px 0 0;
+}
+
+.sig-args dd {
+  margin: 0;
+}
+
+.code-static .has-sig {
+  cursor: help;
+}
+
+/* ---------- Асистент ---------- */
+
+.theory-ask {
+  margin-top: 12px;
+}
+
+.reveal.assistant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.chat-log {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat-log > * {
+  min-width: 0;
+}
+
+.chat-question {
+  justify-self: end;
+  max-width: 85%;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: var(--radius-s);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 14.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-answer {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.chat-answer .result-pending {
+  padding: 4px 0;
+}
+
+.chat-answer .code-static {
+  margin: 0 0 0.85em;
+}
+
+.chat-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-note {
+  margin: 0;
+  color: var(--err-ink);
+  font-size: 14px;
+}
+
+.chat-note code {
+  padding: 0.14em 0.38em;
+  border-radius: 6px;
+  background: var(--code-inline);
+  color: var(--code-inline-ink);
+  font: 500 0.92em/1.5 var(--font-mono);
+}
+
+.chat-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  max-height: 160px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 15px/22px var(--font-body);
+  resize: none;
+}
+
+.chat-form .btn:disabled {
+  cursor: default;
+}
+
 /* ---------- Результат ---------- */
 
 .result {
@@ -1322,9 +1534,15 @@ img {
   gap: 10px;
 }
 
+/* Підсвітка рядка ширша за текст на 6px з кожного боку: місце під неї дає поле блоку. */
+.diff-lines {
+  margin: 0 -6px;
+}
+
 .diff-line {
   display: block;
-  margin: 0 -6px;
+  width: max-content;
+  min-width: 100%;
   padding: 0 6px;
   border-radius: 4px;
 }
@@ -1352,6 +1570,884 @@ img {
   border: 1px solid var(--line);
   border-radius: var(--radius-s);
   background: #fff;
+}
+
+/* ---------- Значення Python ---------- */
+
+.val {
+  color: var(--ink);
+  font: 500 13px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.k-s {
+  color: var(--tk-string);
+}
+
+.k-n {
+  color: var(--tk-number);
+}
+
+.k-t {
+  color: var(--ok);
+}
+
+.k-f {
+  color: var(--err);
+}
+
+.k-o {
+  color: var(--ink-2);
+}
+
+.k-x {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.val-more {
+  align-self: flex-end;
+  color: var(--muted);
+  font: 400 12px/28px var(--font-body);
+}
+
+.sp {
+  background: radial-gradient(circle at 50% 56%, currentColor 0 1.3px, transparent 1.8px);
+  white-space: pre;
+}
+
+.sp.nb {
+  background: linear-gradient(currentColor, currentColor) 50% 88% / 60% 1px no-repeat;
+}
+
+.cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  padding-left: 1px;
+}
+
+.slot {
+  display: grid;
+  margin-left: -1px;
+}
+
+.cell {
+  display: grid;
+  place-content: center;
+  grid-auto-flow: column;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font: 500 13px/1.3 var(--font-mono);
+  white-space: pre;
+}
+
+.cell.k-none {
+  border-style: dashed;
+  border-color: var(--line);
+  background: none;
+}
+
+.idx {
+  color: var(--muted);
+  font: 400 11px/16px var(--font-mono);
+  text-align: center;
+}
+
+.cell.is-on,
+.pair.is-on .cell,
+.vt td.is-on {
+  background: color-mix(in srgb, var(--marker) 45%, var(--surface));
+}
+
+.idx.is-on {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.picks {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  gap: 0;
+  width: max-content;
+}
+
+.picks .cell {
+  margin-left: -1px;
+}
+
+.hops {
+  width: 100%;
+  height: 18px;
+  overflow: visible;
+}
+
+.hops path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6px;
+  vector-effect: non-scaling-stroke;
+}
+
+.hop-start,
+.hop-end {
+  justify-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateY(-1px);
+}
+
+.hop-end {
+  width: 8px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pair {
+  display: grid;
+  justify-items: stretch;
+}
+
+.pair-key {
+  padding: 0 7px;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  background: var(--surface-2);
+  font: 500 12px/20px var(--font-mono);
+  text-align: center;
+  white-space: pre;
+}
+
+.vt-box,
+.rows,
+.picks-box {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.vt {
+  border-collapse: collapse;
+  font: 400 12.5px/1.4 var(--font-mono);
+}
+
+.vt th,
+.vt td {
+  height: 24px;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  white-space: pre;
+}
+
+.vt th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.vt thead th {
+  border-bottom-color: var(--line-strong);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.vt thead .vt-corner {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.vt .num {
+  text-align: right;
+}
+
+.vt .paint > * {
+  background: var(--paint);
+}
+
+.p0 {
+  --paint: var(--g0);
+}
+
+.p1 {
+  --paint: var(--g1);
+}
+
+.p2 {
+  --paint: var(--g2);
+}
+
+.p3 {
+  --paint: var(--g3);
+}
+
+.p4 {
+  --paint: var(--g4);
+}
+
+.p5 {
+  --paint: var(--g5);
+}
+
+.vt .is-off > * {
+  opacity: 0.38;
+}
+
+.vt .is-off .vt-mask {
+  opacity: 1;
+}
+
+.vt .is-fresh {
+  background: color-mix(in srgb, var(--marker) 24%, var(--surface));
+}
+
+.vt .vt-mask {
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: max-content repeat(var(--n), max-content);
+  gap: 4px 0;
+  align-items: center;
+}
+
+.rows .cell {
+  margin-left: -1px;
+}
+
+.rows-label {
+  padding-right: 12px;
+  color: var(--ink-2);
+  font: 500 13px/1.4 var(--font-mono);
+}
+
+/* Не вміщається в ширину: підпис рядка стає над клітинками, колонки лишаються спільними. */
+.rows.is-stacked {
+  /* Остання колонка приймає довгий підпис, щоб він не розтягував клітинки. */
+  grid-template-columns: repeat(var(--n), max-content) minmax(0, 1fr);
+  padding-left: 1px;
+}
+
+.rows.is-stacked .rows-label {
+  grid-column: 1 / -1;
+}
+
+/* ---------- По кроках ---------- */
+
+.steps-box {
+  background: var(--surface);
+}
+
+.solution .steps-box {
+  padding: 12px 0 0;
+  border: 0;
+  background: none;
+}
+
+.steps-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.steps-range {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.steps-count {
+  min-width: calc(var(--ch) * 1ch);
+  color: var(--ink-2);
+  font: 500 13px/1 var(--font-mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.steps-body {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  margin-top: 12px;
+}
+
+.steps-body > * {
+  min-width: 0;
+}
+
+.steps-where {
+  display: flex;
+  gap: 14px;
+  color: var(--accent);
+  font: 600 13px/1.4 var(--font-mono);
+}
+
+.steps-value,
+.steps-var {
+  display: grid;
+  grid-template-columns: minmax(0, min(50%, calc(var(--name-ch) * 7.9px))) minmax(0, 1fr);
+  gap: 4px 16px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+
+.steps-value:first-child,
+.steps-var:first-child {
+  border-top: 0;
+}
+
+.steps-expr,
+.steps-result {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  justify-items: start;
+}
+
+.steps-result > * {
+  max-width: 100%;
+}
+
+.steps-expr code,
+.steps-name code {
+  color: var(--ink);
+  font: 500 13px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.steps-expr .steps-filled {
+  color: var(--muted);
+}
+
+.steps-filled::before {
+  content: '= ';
+}
+
+.steps-note {
+  color: var(--ink-2);
+  font: 400 13px/1.4 var(--font-body);
+}
+
+.steps-block > .out-label {
+  margin-bottom: 2px;
+}
+
+.steps-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.steps-type {
+  color: var(--muted);
+  font: 400 12px/1.5 var(--font-mono);
+}
+
+.steps-var.is-fresh .steps-name code {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--marker) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--marker) 45%, transparent);
+}
+
+.steps-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.steps-was {
+  opacity: 0.55;
+}
+
+.steps-print {
+  padding: 5px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--code-bg);
+}
+
+/* ---------- Малюнки в теорії ---------- */
+
+.prose .visual {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 1.1em;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.visual > *,
+.v-view > *,
+.v-stack > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.prose .visual code,
+.prose .visual pre {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 13px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.prose .visual .v-code {
+  justify-self: start;
+  color: var(--ink);
+}
+
+.prose .visual .rows-label {
+  padding-right: 12px;
+  color: var(--ink-2);
+}
+
+.prose .visual .steps-filled {
+  color: var(--muted);
+}
+
+.prose .visual .steps-var.is-fresh .steps-name code {
+  background: color-mix(in srgb, var(--marker) 45%, transparent);
+}
+
+.prose .visual pre.steps-print {
+  padding: 5px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--code-bg);
+}
+
+.prose .visual .vt {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.prose .visual .vt th,
+.prose .visual .vt td {
+  padding: 2px 9px;
+}
+
+.prose .visual .vt th {
+  background: none;
+}
+
+.prose .visual .vt .num {
+  text-align: right;
+}
+
+.prose .visual .vt .paint > * {
+  background: var(--paint);
+}
+
+.prose .visual .vt .is-fresh {
+  background: color-mix(in srgb, var(--marker) 24%, var(--surface));
+}
+
+.v-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v-tab {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 500 12.5px/1.45 var(--font-mono);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.v-tab:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.v-tab[aria-selected='true'],
+.v-tab[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.v-stack {
+  display: grid;
+}
+
+.v-view {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  justify-items: start;
+}
+
+.v-stack > .v-view {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.v-stack > .v-view.is-shown {
+  visibility: visible;
+}
+
+.v-result,
+.v-typed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.v-result > *,
+.v-typed > * {
+  max-width: 100%;
+}
+
+.v-eq {
+  color: var(--muted);
+  font: 500 13px/1.5 var(--font-mono);
+}
+
+.v-error {
+  color: var(--err);
+}
+
+.v-arrow {
+  flex: none;
+  width: 22px;
+  height: 10px;
+  background: var(--accent);
+  clip-path: polygon(0 40%, 68% 40%, 68% 0, 100% 50%, 68% 100%, 68% 60%, 0 60%);
+}
+
+.prose .visual .v-parts {
+  font-size: 15px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+
+.v-part {
+  padding: 3px 2px;
+  border-radius: 4px;
+  background: var(--paint);
+  box-shadow: inset 0 -2px 0 var(--paint);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.v-legend {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 5px 14px;
+  align-items: baseline;
+  margin: 0;
+}
+
+.v-legend dt {
+  font: 500 13px/1.6 var(--font-mono);
+}
+
+.v-legend dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.v-slice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Місце під дуги кроку є завжди: інакше висота стрибає між зрізами. */
+.v-slice + .v-view .picks {
+  grid-template-rows: auto auto auto 18px;
+}
+
+.v-num {
+  width: 58px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--code-bg);
+  color: var(--tk-number);
+  font: 500 13px/1 var(--font-mono);
+  text-align: center;
+  appearance: textfield;
+}
+
+.v-num::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.v-flow {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  gap: 6px 18px;
+  align-items: center;
+}
+
+.v-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.v-chain {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.v-step.down {
+  justify-content: start;
+}
+
+.v-step.down .v-arrow {
+  transform: rotate(90deg);
+}
+
+.v-step.down .v-code {
+  color: var(--accent);
+}
+
+.visual .code-static .line {
+  position: relative;
+}
+
+.visual .code-static .line.is-now {
+  margin: 0;
+  padding-right: 0;
+  padding-left: calc((var(--indent, 0) + 2) * 1ch);
+  box-shadow: -8px 0 0 var(--step-line), 8px 0 0 var(--step-line), -10px 0 0 var(--marker);
+}
+
+.visual .is-skip {
+  opacity: 0.38;
+}
+
+.v-test {
+  margin-left: 14px;
+  font-weight: 700;
+  user-select: none;
+}
+
+.v-trace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 14px 28px;
+  align-items: start;
+}
+
+.prose .visual .v-trace > .code-static {
+  padding: 6px 0 6px 10px;
+}
+
+.v-frames {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.v-frame {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.v-frames > .v-frame {
+  align-self: start;
+}
+
+.v-axis .v-across {
+  background: var(--g0);
+}
+
+.v-axis .v-down {
+  background: var(--g1);
+}
+
+.prose .visual .v-axis .v-across {
+  background: var(--g0);
+}
+
+.prose .visual .v-axis .v-down {
+  background: var(--g1);
+}
+
+.v-axis .v-none {
+  border-color: transparent;
+}
+
+.v-sets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.v-venn {
+  width: 260px;
+  height: auto;
+}
+
+.v-venn path {
+  fill: transparent;
+  stroke: var(--line-strong);
+  stroke-width: 1.5px;
+}
+
+.v-venn path.is-on {
+  fill: color-mix(in srgb, var(--marker) 50%, var(--surface));
+}
+
+.v-venn text {
+  fill: var(--ink);
+  font: 500 12px/1 var(--font-mono);
+  text-anchor: middle;
+}
+
+.v-venn .v-name {
+  fill: var(--muted);
+}
+
+.v-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+}
+
+.v-groups > div {
+  display: grid;
+  gap: 8px;
+}
+
+.v-group-row {
+  display: flex;
+  gap: 8px;
+}
+
+.v-dots {
+  display: flex;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--paint);
+}
+
+.v-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-2);
+}
+
+.v-plot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: 12px 20px;
+  align-items: center;
+}
+
+.v-wide,
+.v-source {
+  grid-column: 1 / -1;
+}
+
+.v-then {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+
+.v-image {
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+}
+
+.v-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.v-mark,
+.v-marks li::before {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 700 11px/1 var(--font-mono);
+}
+
+.v-mark {
+  position: absolute;
+  width: clamp(13px, 3.3cqw, 20px);
+  height: clamp(13px, 3.3cqw, 20px);
+  font-size: clamp(9px, 1.8cqw, 11px);
+  transform: translate(-50%, -50%);
+}
+
+.prose .visual .v-marks {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  counter-reset: mark;
+  list-style: none;
+}
+
+.v-marks li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  line-height: 1.4;
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.v-marks code {
+  display: block;
+}
+
+.v-marks li::before {
+  counter-increment: mark;
+  content: counter(mark);
 }
 
 /* ---------- Задача практикуму ---------- */
@@ -1412,13 +2508,10 @@ img {
 
 .data-code {
   max-height: 420px;
-  overflow: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
   border-top: 1px solid var(--line);
-}
-
-.data-code .code-static {
-  overflow: visible;
-  min-width: max-content;
 }
 
 .stepper {
@@ -2052,8 +3145,73 @@ img {
     padding: 12px 14px;
   }
 
-  .diff {
+  .example-bar,
+  .reveal-head {
+    flex-wrap: wrap;
+  }
+
+  .example-bar .btn {
+    padding: 0 6px;
+  }
+
+  .example-bar .btn .ico {
+    display: none;
+  }
+
+  .rows.is-stacked .cell {
+    padding: 0 3px;
+    font-size: 12px;
+  }
+
+  .diff,
+  .v-trace,
+  .v-plot {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prose .visual {
+    padding: 12px;
+  }
+
+  .v-gap {
+    display: none;
+  }
+
+  .v-flow {
+    gap: 6px 8px;
+  }
+
+  .v-flow .v-step,
+  .v-flow .v-typed {
+    gap: 6px;
+  }
+
+  .prose .visual .v-flow code,
+  .v-flow .val {
+    font-size: 12px;
+  }
+
+  .v-flow .steps-type {
+    font-size: 11px;
+  }
+
+  /* Таблиці одна під одною: стрілка окремим рядком і вниз. */
+  .v-frames > .v-arrow {
+    margin-right: calc(100% - 22px);
+    transform: rotate(90deg);
+  }
+
+  .v-axis th .v-code {
+    display: block;
+    width: min-content;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+
+  .code-static .line.is-now {
+    margin: 0 -14px;
+    padding-right: 14px;
+    padding-left: calc((var(--indent, 0) + 2) * 1ch + 14px);
   }
 
   .step-chip {

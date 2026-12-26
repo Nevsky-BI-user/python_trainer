@@ -5,8 +5,36 @@ export default {
     {
       id: 'l4-1',
       title: 'Створення функцій',
-      theory: `<p>Функція оголошується через <code>def</code>: <code>def name(args): ...</code>. Повертає значення через <code>return</code>.</p>
-<p>Аргументи можуть мати значення за замовчуванням: <code>def f(x, y=10):</code>. Можна передавати позиційно або за іменем.</p>`,
+      theory: `<p>Функція це блок коду з іменем, який можна викликати скільки завгодно разів. Створюють її через <code>def</code>, результат повертає <code>return</code>: <code>def double(x): return x * 2</code>. Без <code>return</code> функція повертає <code>None</code>.</p>
+<figure data-visual="parts"></figure>
+<p>Рядок у потрійних лапках одразу під <code>def</code> описує, що функція робить (docstring).</p>
+<figure data-visual="call"></figure>
+<p>Аргументи:</p>
+<ul>
+<li>За порядком: <code>discount_price(1000, 0.25)</code></li>
+<li>За іменем: <code>discount_price(1000, discount=0.5)</code></li>
+<li>Зі значенням за замовчуванням: у <code>def f(x, y=10):</code> аргумент <code>y</code> можна не передавати</li>
+<li><code>*nums</code>: збирає будь-яку кількість аргументів у кортеж. <code>f(1, 2, 3)</code> всередині дає <code>nums = (1, 2, 3)</code></li>
+<li><code>**fields</code>: збирає іменовані аргументи у словник. <code>f(name="Іван")</code> всередині дає <code>fields = {"name": "Іван"}</code></li>
+</ul>
+<figure data-visual="args"></figure>
+<p>Кілька значень повертають через кому і так само приймають: <code>lo, hi = min_max(nums)</code>.</p>`,
+      visuals: {
+        parts: { kind: 'parts', setup: 'def double(x):\n    return x * 2', code: 'def double(x):\n    return x * 2', parts: [['def', 'створює функцію'], ['double', 'ім\'я, за яким її викликають'], ['x', 'аргумент: значення дають під час виклику'], ['return', 'віддає результат туди, звідки викликали'], ['x * 2', 'що саме віддати']] },
+        call: { kind: 'trace', code: `def double(x):
+    return x * 2
+
+a = double(4)
+b = double(a)` },
+        args: {
+  kind: 'table',
+  setup: `import pandas as pd
+def f(price, discount=0.1, *nums, **fields):
+    return {"price": price, "discount": discount, "*nums": nums, "**fields": fields}`,
+  code: 'pd.DataFrame([f(1000), f(1000, 0.25), f(1000, discount=0.5), f(1000, 0.25, 7, 8), f(1000, city="Львів")], index=["f(1000)", "f(1000, 0.25)", "f(1000, discount=0.5)", "f(1000, 0.25, 7, 8)", \'f(1000, city="Львів")\'])',
+  title: 'def f(price, discount=0.1, *nums, **fields):',
+},
+      },
       examples: [
         {
           code: `def avg(numbers):
@@ -149,9 +177,27 @@ print(average(2, 4, 6, 8))`,
     {
       id: 'l4-2',
       title: 'Lambda, map, filter',
-      theory: `<p><code>lambda</code>: анонімна функція в одному рядку: <code>lambda x: x * 2</code>.</p>
-<p><code>map(func, iterable)</code>: застосовує функцію до кожного елемента.</p>
-<p><code>filter(func, iterable)</code>: залишає тільки ті, для яких func(x) повертає True.</p>`,
+      theory: `<p><code>lambda</code> це функція без імені в одному рядку: <code>lambda x: x * 2</code>. До двокрапки аргументи, після неї результат, <code>return</code> не пишуть. Її беруть там, де функцію передають як аргумент:</p>
+<figure data-visual="parts"></figure>
+<ul>
+<li><code>map(функція, список)</code>: застосовує функцію до кожного елемента. <code>list(map(len, ["ab", "c"]))</code> дає <code>[2, 1]</code></li>
+<li><code>filter(функція, список)</code>: лишає елементи, для яких функція повертає <code>True</code>. <code>list(filter(lambda x: x &gt; 1, [1, 2, 3]))</code> дає <code>[2, 3]</code></li>
+<li><code>sorted(список, key=функція)</code>: сортує за тим, що повертає функція. <code>sorted(["ccc", "a", "bb"], key=len)</code> дає <code>["a", "bb", "ccc"]</code></li>
+<li><code>min(список, key=функція)</code> і <code>max(список, key=функція)</code>: елемент з найменшим чи найбільшим значенням функції. <code>max(["a", "bbb", "cc"], key=len)</code> дає <code>"bbb"</code></li>
+</ul>
+<figure data-visual="apply"></figure>
+<p><code>map</code> і <code>filter</code> повертають не список, а заготовку, що рахує елементи на вимогу, тому їх загортають у <code>list(...)</code>.</p>
+<p>Список словників сортують за полем: <code>key=lambda e: e["salary"]</code>. Список кортежів за другим елементом: <code>key=lambda x: x[1]</code>.</p>
+<figure data-visual="key"></figure>`,
+      visuals: {
+        parts: { kind: 'parts', code: 'lambda x: x * 2', parts: [['lambda', 'функція без імені'], ['x', 'аргумент'], ['x * 2', 'результат, return не пишуть']] },
+        apply: {
+          kind: 'rows',
+          setup: 'nums = [4, 7, 10, 3]',
+          rows: [['nums', 'nums'], ['map(lambda x: x * 2, nums)', 'list(map(lambda x: x * 2, nums))'], ['lambda x: x > 5', '[x > 5 for x in nums]'], ['filter(lambda x: x > 5, nums)', '[x if x > 5 else GAP for x in nums]']],
+        },
+        key: { kind: 'frames', setup: 'staff = [{"name": "Олена", "salary": 42000}, {"name": "Петро", "salary": 38000}, {"name": "Ірина", "salary": 55000}]', from: ['staff'], ops: ['sorted(staff, key=lambda e: e["salary"])', 'max(staff, key=lambda e: e["salary"])'] },
+      },
       examples: [
         {
           code: `square = lambda x: x ** 2

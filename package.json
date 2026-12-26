@@ -6,14 +6,18 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/start.mjs",
+    "key": "node scripts/key.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "signatures": "node scripts/build-signatures.mjs",
+    "visuals": "node scripts/build-visuals.mjs",
     "verify": "node scripts/verify-content.mjs",
     "check": "npm test && npm run verify && npm run build"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "6.11.1",
     "@codemirror/lang-python": "6.2.1",

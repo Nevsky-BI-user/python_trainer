@@ -5,9 +5,31 @@ export default {
     {
       id: 'l3-1',
       title: 'Умовні оператори',
-      theory: `<p>Конструкція: <code>if condition:</code> ... <code>elif other:</code> ... <code>else:</code> ...</p>
-<p>Відступи в Python є синтаксисом, а не косметикою. Стандарт: 4 пробіли.</p>
-<p>Перевірки можна об'єднувати: <code>if x &gt; 0 and y &gt; 0:</code>. Тернарний оператор: <code>value = a if cond else b</code>.</p>`,
+      theory: `<p><code>if</code> виконує блок, коли умова справджується. <code>elif</code> перевіряє наступну умову, якщо попередні не спрацювали, <code>else</code> ловить решту. Виконується лише перший блок, що підійшов, тому порядок умов важливий: найвищий поріг ставлять першим.</p>
+<p>Після умови стоїть двокрапка, а блок пишуть з відступом у 4 пробіли. Відступ це частина синтаксису: за ним Python розуміє, що належить до <code>if</code>. Блоки можна вкладати один в один.</p>
+<figure data-visual="branch"></figure>
+<p>Умови поєднують через <code>and</code>, <code>or</code>, <code>not</code>: <code>if x &gt; 0 and y &gt; 0:</code>. Короткий вибір пишуть в один рядок: <code>value = a if умова else b</code>.</p>
+<p>Для перевірки тексту знадобляться:</p>
+<ul>
+<li><code>рядок.isdigit()</code>: чи складається рядок лише з цифр. <code>"2026".isdigit()</code> дає <code>True</code>, <code>"20 26".isdigit()</code> дає <code>False</code></li>
+<li><code>any(...)</code>: <code>True</code>, якщо хоч один елемент справджується. <code>any([False, True])</code> дає <code>True</code>. Чи є в тексті цифра: <code>any(ch.isdigit() for ch in text)</code>, тут <code>ch</code> по черзі стає кожним символом</li>
+<li><code>all(...)</code>: <code>True</code>, якщо справджуються всі. <code>all([False, True])</code> дає <code>False</code></li>
+</ul>
+<figure data-visual="digits"></figure>`,
+      visuals: {
+        branch: { kind: 'branch', name: 'total', values: ['1200', '700', '300'], code: `if total >= 1000:
+    discount = 0.1
+elif total >= 500:
+    discount = 0.05
+else:
+    discount = 0` },
+        digits: {
+          kind: 'rows',
+          setup: 'text = "Код7"',
+          rows: [['ch', 'list(text)'], ['ch.isdigit()', '[ch.isdigit() for ch in text]']],
+          then: ['any(ch.isdigit() for ch in text)', 'all(ch.isdigit() for ch in text)'],
+        },
+      },
       examples: [
         {
           code: `score = 78
@@ -119,10 +141,39 @@ print("сильний" if len(password) >= 8 and has_digit else "слабкий"
     {
       id: 'l3-2',
       title: 'Цикли for',
-      theory: `<p><code>for x in iterable:</code>: проходить по елементах. Працює зі списками, рядками, словниками, range.</p>
-<p><code>range(stop)</code>, <code>range(start, stop)</code>, <code>range(start, stop, step)</code>: генерує послідовність чисел.</p>
-<p>Корисні: <code>enumerate(lst)</code>: пари (індекс, значення); <code>zip(a, b)</code>: пари з двох послідовностей.</p>
-<p>Керування: <code>break</code>: вийти з циклу, <code>continue</code>: наступна ітерація.</p>`,
+      theory: `<p><code>for x in послідовність:</code> бере елементи по одному, і блок з відступом виконується для кожного. Працює зі списками, рядками, словниками.</p>
+<figure data-visual="loop"></figure>
+<p>Що ставлять після <code>in</code>:</p>
+<ul>
+<li><code>range(stop)</code>: числа від 0 до stop, сам stop не входить. <code>list(range(4))</code> дає <code>[0, 1, 2, 3]</code></li>
+<li><code>range(start, stop, step)</code>: від start з кроком step. <code>list(range(0, 10, 3))</code> дає <code>[0, 3, 6, 9]</code></li>
+<li><code>enumerate(список, start=1)</code>: пари (номер, елемент), без <code>start</code> лічба з нуля. <code>list(enumerate(["a", "b"]))</code> дає <code>[(0, "a"), (1, "b")]</code></li>
+<li><code>zip(a, b)</code>: пари з двох списків, зупиняється на коротшому. <code>list(zip([1, 2], ["x", "y"]))</code> дає <code>[(1, "x"), (2, "y")]</code></li>
+</ul>
+<figure data-visual="sources"></figure>
+<p>Керування циклом: <code>break</code> виходить з нього, <code>continue</code> переходить до наступного елемента.</p>
+<figure data-visual="control"></figure>
+<p>Накопичення: перед циклом <code>total = 0</code>, у циклі <code>total += n</code>, це коротко від <code>total = total + n</code>. Список збирають так само: спершу <code>result = []</code>, потім <code>result.append(x)</code>.</p>
+<figure data-visual="total"></figure>
+<p><code>print</code> після тексту переходить на новий рядок. Аргумент <code>end</code> це змінює: <code>print(i, end=" ")</code> ставить пробіл, і числа йдуть в один рядок. <code>print()</code> без аргументів просто переходить на новий рядок.</p>`,
+      visuals: {
+        loop: { kind: 'trace', code: `for city in ["Київ", "Львів", "Одеса"]:
+    print(city)` },
+        sources: {
+          kind: 'rows',
+          setup: 'names = ["Оля", "Іван", "Марта"]\nages = [30, 25]',
+          rows: [['range(3)', 'list(range(3))'], ['range(0, 10, 4)', 'list(range(0, 10, 4))'], ['names', 'names'], ['ages', 'ages'], ['enumerate(names, start=1)', 'list(enumerate(names, start=1))'], ['zip(names, ages)', 'list(zip(names, ages))']],
+        },
+        control: { kind: 'trace', code: `for n in [3, -1, 5, 0, 8]:
+    if n < 0:
+        continue
+    if n == 0:
+        break
+    print(n)` },
+        total: { kind: 'trace', code: `total = 0
+for n in [120, 80, 50]:
+    total += n` },
+      },
       examples: [
         {
           code: `# range
@@ -252,9 +303,26 @@ for n in nums:
     {
       id: 'l3-3',
       title: 'Comprehensions',
-      theory: `<p>List comprehension: компактна форма створення списку: <code>[expr for x in iterable]</code>.</p>
-<p>З умовою: <code>[expr for x in iterable if cond]</code>.</p>
-<p>Dict comprehension: <code>{k: v for ...}</code>. Set comprehension: <code>{expr for ...}</code>.</p>`,
+      theory: `<p>List comprehension збирає список в одному рядку: <code>[вираз for x in послідовність]</code>. Це те саме, що цикл з <code>append</code>, але коротше. <code>[x * 2 for x in [1, 2, 3]]</code> дає <code>[2, 4, 6]</code>.</p>
+<figure data-visual="parts"></figure>
+<ul>
+<li>З відбором: <code>[x for x in nums if x &gt; 0]</code> лишає тільки елементи, що підходять</li>
+<li>З вибором значення: <code>["+" if x &gt; 0 else "-" for x in nums]</code> перетворює кожен елемент. Тут <code>if ... else</code> стоїть перед <code>for</code></li>
+<li>Словник: <code>{k: v * 2 for k, v in d.items()}</code>. Поміняти ключі й значення місцями: <code>{v: k for k, v in d.items()}</code></li>
+<li>Множина: <code>{len(w) for w in words}</code></li>
+<li>Таблиця: <code>[[i * j for j in range(3)] for i in range(2)]</code>, внутрішній список збирається для кожного i. Виходить 2 рядки по 3 числа</li>
+</ul>
+<figure data-visual="filter"></figure>
+<p>До кожного елемента можна застосувати метод чи функцію: <code>[n.strip() for n in names]</code>. Для імен зручний <code>.title()</code>: кожне слово з великої літери. <code>"анна коваль".title()</code> дає <code>"Анна Коваль"</code>.</p>`,
+      visuals: {
+        parts: { kind: 'parts', setup: 'nums = [1, 2, 3]', code: '[x * 2 for x in nums]', parts: [['x * 2', 'що покласти в новий список'], ['x', 'ім\'я для чергового елемента'], ['nums', 'звідки брати елементи']], result: true },
+        filter: {
+          kind: 'rows',
+          setup: 'nums = [4, -2, 7, -5, 1]',
+          rows: [['x', 'nums'], ['x > 0', '[x > 0 for x in nums]'], ['x * 2', '[x * 2 if x > 0 else GAP for x in nums]']],
+          then: ['[x * 2 for x in nums if x > 0]'],
+        },
+      },
       examples: [
         {
           code: `squares = [x ** 2 for x in range(1, 6)]

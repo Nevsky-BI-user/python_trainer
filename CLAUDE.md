@@ -11,11 +11,19 @@ Vite 8 + ванільний JS (ES-модулі), CodeMirror 6, Pyodide 314.0.7 
   цитується у звіті.
 - Дрібна правка (текст, підпис, один елемент): `python scripts/check_layout.py --only
   <сторінка> --widths 1440 --no-python`, сторінки: home, lesson, task, sandbox, notfound,
-  mobile, canary, python.
+  help, visuals, adaptive, mobile, canary, python. Частини йдуть одночасно з `--no-build` і
+  різними `--port`.
 - Контент: `npm run verify -- --only <id>` (урок `l7-2`, модуль `m7`, рівень `p4`, задача `p4-1`).
+
+- Малюнки теорії: `npm run visuals` після зміни `visuals` в уроці (види й поля: CONTENT.md).
+  Аргументи функцій для підказок: `npm run signatures` після нової функції в контенті.
 
 ## Правила
 
+- Функція чи запис мови пояснюється в теорії до першого вжитку: `tests/explained.test.js`.
+- Ключ асистента лише в `.local/anthropic.key` і лише на боці Node (`scripts/assistant/`): у
+  збірку, git і онлайн-версію не потрапляє. Автодоповнення коду в редакторі немає навмисно.
+- Ворота запускають Chromium зі справжніми смугами прокрутки: зайва смуга це розбіжність.
 - Очікуваний вивід і числа перевірок беруться з прогону еталону (`verify`), не з голови.
 - Версія Pyodide в `src/runtime/version.js` і `devDependencies.pyodide` однакова: її
   тримає тест `tests/content.test.js`. Міняються разом, після цього `npm run check`.

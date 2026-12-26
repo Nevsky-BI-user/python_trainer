@@ -9,7 +9,12 @@
   * блоки однієї колонки мають спільні межі, блоки одного ряду однаковий top і висоту;
   * колонки в стосах рядків (бічна панель, задачі рівнів) мають спільні межі;
   * сталі кнопки не зсуваються між станами (підказка, розв'язок, крок, тема);
-  * лічильники на екрані дорівнюють кількостям, порахованим з контенту окремо.
+  * лічильники на екрані дорівнюють кількостям, порахованим з контенту окремо;
+  * прокрутка лише там, де вміст справді ширший за блок (смуги прокрутки справжні, не приховані);
+  * малюнки теорії (visuals) в усіх уроках: межі, обрізані клітинки, вкладки й кроки без стрибків;
+  * проміжні ширини (adaptive): 1100, 900, 768 і 640;
+  * помічники (help): підказка стартового коду, підказка аргументів, панель асистента
+    з підставною відповіддю, до Claude API нічого не надсилається.
 Потім на одній ширині справжній Python: вправа, крок задачі з еталонами
 попередніх, графік matplotlib, пісочниця. Знімки сторінок: .local/layout/.
 Код виходу 1, якщо знайдено хоч одну розбіжність.
@@ -32,7 +37,8 @@ SHOTS = ROOT / '.local' / 'layout'
 TOL = 1.0
 # Найбільший проміжок між текстом найдовшої назви і числом: проміжок сітки 10 px плюс запас на ch і округлення.
 SLACK = 24
-PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'mobile', 'canary', 'python')
+PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'help', 'visuals', 'adaptive', 'mobile', 'canary', 'python')
+ADAPTIVE = (1100, 900, 768, 640)
 PY_TIMEOUT = 240_000
 
 # Заміри в сторінці. Кожна функція повертає { checks, problems }.
@@ -123,6 +129,131 @@ PROBE = r"""
         if (out.length) problems.push(`вміст виходить за колонку сторінки: ${out.slice(0, 6).map(label).join(', ')}`);
       }
       return { checks, problems };
+    },
+
+    // Смуга прокрутки є, а весь текст і малюнки вміщаються: прокрутка зайва.
+    needless(sel = '.main *') {
+      const problems = [];
+      let checks = 0;
+      for (const el of document.querySelectorAll(sel)) {
+        if (!shown(el) || !['auto', 'scroll'].includes(getComputedStyle(el).overflowX)) continue;
+        checks += 1;
+        const extra = el.scrollWidth - el.clientWidth;
+        if (extra <= 0) continue;
+        const inside = R(el).left + el.clientLeft + el.clientWidth - px(getComputedStyle(el).paddingRight);
+        const solid = [...el.querySelectorAll('.cell, td, th, img, canvas, svg')].filter(shown).map((c) => R(c).right);
+        // Лише рядки тексту: прямокутник цілого Range містить і рамки блоків, які й спричиняють зайву прокрутку.
+        const texts = [];
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) if (walk.currentNode.data.trim()) texts.push(textRect(walk.currentNode).right);
+        const right = Math.max(...texts, ...solid) + el.scrollLeft;
+        if (right <= inside + T) problems.push(`${label(el)}: прокрутка на ${extra}px, хоча вміст коротший за блок на ${f(inside - right)}px`);
+      }
+      return { checks, problems };
+    },
+
+    // Малюнки теорії: усе в межах блоку, клітинки не обрізані, номери на картинці, таблиці ряду з одним верхом.
+    visuals(sel = '.visual') {
+      const problems = [];
+      let checks = 0;
+      for (const fig of document.querySelectorAll(sel)) {
+        const name = fig.dataset.visual;
+        const box = contentBox(fig);
+        const all = [...fig.querySelectorAll('*')].filter(shown);
+        checks += 1;
+        const out = all.filter((el) => !scrolls(el, fig) && (R(el).right > box.right + T || R(el).left < box.left - T) && !el.matches('.is-now, .is-now *'));
+        if (out.length) problems.push(`${name}: виходить за межі блоку ${out.slice(0, 4).map(label).join(', ')}`);
+        const cut = all.filter((el) => el.matches('.cell, td, th, .v-tab, .v-num, .v-part, .v-result, .steps-name') && el.clientWidth && el.scrollWidth > el.clientWidth + T);
+        checks += 1;
+        if (cut.length) problems.push(`${name}: текст не вміщається у ${cut.slice(0, 4).map((el) => `${label(el)} «${el.textContent.slice(0, 20)}»`).join(', ')}`);
+        for (const image of fig.querySelectorAll('.v-image')) {
+          const b = R(image);
+          const marks = [...image.querySelectorAll('.v-mark')].map(R);
+          checks += 1;
+          if (marks.some((m) => m.left < b.left - T || m.right > b.right + T || m.top < b.top - T || m.bottom > b.bottom + T)) problems.push(`${name}: номер за межами картинки`);
+          const near = marks.some((a, i) => marks.slice(i + 1).some((c) => Math.hypot(a.left - c.left, a.top - c.top) < a.width * 0.8));
+          if (near) problems.push(`${name}: номери налізли один на одного`);
+        }
+        for (const set of fig.querySelectorAll('.v-frames')) {
+          if (!shown(set)) continue;
+          for (const g of groupRows([...set.querySelectorAll('.vt')].filter(shown))) {
+            checks += 1;
+            const tops = g.items.map((t) => R(t).top);
+            if (spread(tops) > T) problems.push(`${name}: таблиці ряду на різній висоті, різниця ${f(spread(tops))}px`);
+          }
+        }
+        for (const rows of fig.querySelectorAll('.rows')) {
+          if (!shown(rows)) continue;
+          const first = rows.querySelector('.cell');
+          checks += 1;
+          if (R(first).left < R(rows).left - T / 2) problems.push(`${name}: лівий край клітинок обрізано`);
+        }
+      }
+      return { checks, problems };
+    },
+
+    // Вкладки малюнка і кнопки кроків: клацає всі, елементи керування стоять, висота не стрибає.
+    play(sel = '.visual') {
+      const problems = [];
+      let checks = 0;
+      const add = (res) => {
+        checks += res.checks;
+        problems.push(...res.problems);
+      };
+      const same = (name, before, after) => {
+        checks += 1;
+        const bad = before.findIndex((b, i) => ['left', 'top', 'width', 'height'].some((k) => Math.abs(b[k] - after[i][k]) > T));
+        if (bad >= 0) problems.push(`${name}: елемент керування ${bad + 1} зсунувся`);
+      };
+      for (const fig of document.querySelectorAll(sel)) {
+        const name = fig.dataset.visual ?? label(fig);
+        const own = fig.dataset.visual ? `[data-visual="${name}"]` : sel;
+        const at = (els) => els.map((el) => {
+          const r = R(el);
+          const o = R(fig);
+          return { left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height };
+        });
+        const tabs = [...fig.querySelectorAll('.v-tab')];
+        const still = at([...tabs, ...fig.querySelectorAll('.v-num')]);
+        const height = R(fig).height;
+        for (const tab of tabs) {
+          tab.click();
+          same(name, still, at([...tabs, ...fig.querySelectorAll('.v-num')]));
+          checks += 1;
+          if (Math.abs(R(fig).height - height) > T) problems.push(`${name}: на «${tab.textContent}» висота ${f(R(fig).height)} замість ${f(height)}px`);
+          add(this.visuals(own));
+        }
+        for (const steps of fig.querySelectorAll('.steps')) {
+          const [back, next] = steps.querySelectorAll('.steps-bar .btn');
+          const bar = [...steps.querySelectorAll('.steps-bar > *')];
+          const start = at(bar);
+          let tall = R(steps).height;
+          const lefts = [];
+          let turns = 0;
+          const look = () => {
+            same(name, start, at(bar));
+            checks += 1;
+            if (R(steps).height < tall - T) problems.push(`${name}: на кроці ${steps.querySelector('.steps-count').textContent} панель стала нижчою`);
+            tall = R(steps).height;
+            lefts.push(...[...steps.querySelectorAll('.steps-result')].filter(shown).map((el) => R(el).left));
+            if (fig.dataset.visual) add(this.visuals(own));
+          };
+          look();
+          while (!next.disabled && turns < 60) {
+            next.click();
+            turns += 1;
+            look();
+          }
+          while (!back.disabled && turns < 120) {
+            back.click();
+            turns += 1;
+            look();
+          }
+          checks += 1;
+          if (spread(lefts) > T) problems.push(`${name}: колонка значень гуляє на ${f(spread(lefts))}px між кроками`);
+        }
+      }
+      return { checks, problems: [...new Set(problems)] };
     },
 
     // Прямі нащадки в потоці мають спільний лівий (і правий) край із вмістом контейнера.
@@ -287,7 +418,7 @@ def node_content():
         "const { modules, levels } = await loadContent();"
         "console.log(JSON.stringify({"
         "modules: modules.map((m) => ({ id: m.id, title: m.title, lessons: m.lessons.map((l) => ({ id: l.id, title: l.title,"
-        " exercises: l.exercises.length, hints: l.exercises.filter((e) => e.hint).length, examples: (l.examples || []).length,"
+        " exercises: l.exercises.length, visuals: Object.keys(l.visuals || {}).length, hints: l.exercises.filter((e) => e.hint).length, examples: (l.examples || []).length,"
         " images: (l.examples || []).some((e) => e.images), firstImage: (l.examples || []).findIndex((e) => e.images) })) })),"
         "levels: levels.map((v) => ({ id: v.id, level: v.level, title: v.title, tasks: v.tasks.map((t) => ({ id: t.id, title: t.title,"
         " steps: t.steps.length, setup: Boolean(t.setup) })) })),"
@@ -366,10 +497,52 @@ def shot(page, name):
     page.screenshot(path=str(SHOTS / f'{name}.png'), full_page=True)
 
 
+def shot_view(page, name):
+    page.screenshot(path=str(SHOTS / f'{name}.png'))
+
+
 def common_layout(rep, page, w, name):
     rep.add(f'{w} {name}: прокрутка і межі колонки', probe(page, 'overflow'))
+    rep.add(f'{w} {name}: зайва прокрутка', probe(page, 'needless'))
     rep.add(f'{w} {name}: блоки сторінки в одній колонці', probe(page, 'edges', '.main > .page', 'both'))
     rep.add(f'{w} {name}: шапка по центру ряду', probe(page, 'row', '.topbar', ':scope > *', ['center']))
+
+
+def merged(*results):
+    return {'checks': sum(r['checks'] for r in results), 'problems': [p for r in results for p in r['problems']]}
+
+
+def check_visuals(rep, browser, base, w, lessons, errors):
+    """Малюнки теорії в кожному уроці: усі вкладки і всі кроки розбору."""
+    ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
+    try:
+        for lesson in lessons:
+            page = open_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
+            page.evaluate("Promise.all([...document.querySelectorAll('.visual img')].map((i) => { i.loading = 'eager'; return i.decode(); })).then(() => true)")
+            drawn = page.locator('.visual').count()
+            empty = page.evaluate("[...document.querySelectorAll('.visual')].filter((f) => !f.childElementCount || !f.textContent.trim()).length")
+            res = merged(probe(page, 'overflow'), probe(page, 'needless'), probe(page, 'visuals'), probe(page, 'play'), probe(page, 'needless'), probe(page, 'overflow'))
+            count = [f'{what}: {got} замість {want}' for what, got, want in (('малюнків на сторінці', drawn, lesson['visuals']), ('порожніх малюнків', empty, 0)) if got != want]
+            rep.add(f'{w} малюнки {lesson["id"]} ({drawn})', merged(res, {'checks': 2, 'problems': count}))
+            page.close()
+    finally:
+        ctx.close()
+
+
+def check_adaptive(rep, browser, base, lesson, task, errors):
+    """Проміжні ширини: між телефоном і ноутбуком теж нічого не вилазить і не прокручується."""
+    for w in ADAPTIVE:
+        ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
+        try:
+            for route, name in (('/', 'огляд'), (f'/lesson/{lesson["id"]}', f'урок {lesson["id"]}'), (f'/task/{task["id"]}', f'задача {task["id"]}'), ('/sandbox', 'пісочниця')):
+                page = open_page(ctx, base, route, errors)
+                common_layout(rep, page, w, name)
+                rep.add(f'{w} {name}: кнопки дій', probe(page, 'row', '.actions', '.btn', ['top', 'height']))
+                rep.add(f'{w} {name}: рядок прикладу', probe(page, 'row', '.example-bar', '.btn', ['top', 'height']))
+                shot(page, f'{w}-{route.strip("/").replace("/", "-") or "home"}')
+                page.close()
+        finally:
+            ctx.close()
 
 
 def check_home(rep, ctx, base, w, data, errors):
@@ -528,6 +701,154 @@ def check_task(rep, ctx, base, w, task, errors):
     page.close()
 
 
+ANSWER = 'Метод `strip()` прибирає пробіли по краях:\n\n- на початку\n- у кінці\n\n```python\nprint("  Київ ".strip())\n```\nСпробуй на своєму рядку.'
+
+
+def fake_assistant(ctx, sent, error=None):
+    """Відповідає замість /api/assistant: справжнього ключа і запитів до Claude API перевірка не чіпає."""
+
+    def handle(route):
+        if route.request.method == 'GET':
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({'ready': True}))
+            return
+        sent.append(route.request.post_data_json)
+        lines = [{'error': error}] if error else [{'text': ANSWER[:40]}, {'text': ANSWER[40:]}, {'stop': 'end_turn'}]
+        route.fulfill(status=200, content_type='application/x-ndjson; charset=utf-8', body='\n'.join(json.dumps(x) for x in lines) + '\n')
+
+    ctx.route('**/api/assistant', handle)
+
+
+def starter_hint(page, text):
+    """Курсор на рядку-підказці: текст зникає; курсор пішов з порожнього рядка: повертається."""
+    lines = lambda: page.evaluate("[...document.querySelector('[data-probe=card]').querySelectorAll('.cm-line')].map((l) => l.textContent.trim())")
+    problems = []
+    if text not in lines():
+        problems.append(f'немає рядка «{text}»')
+        return {'checks': 1, 'problems': problems}
+    page.locator('[data-probe=card] .cm-line', has_text=text).first.click()
+    page.wait_for_timeout(60)
+    if text in lines():
+        problems.append(f'курсор на рядку, а «{text}» лишається')
+    page.locator('.page-title').click()
+    page.evaluate('document.activeElement?.blur()')
+    page.wait_for_timeout(60)
+    if text not in lines():
+        problems.append(f'рядок порожній, курсор пішов, а «{text}» не повернувся')
+    return {'checks': 3, 'problems': problems}
+
+
+def signature_tip(page, code, name, active):
+    """Набраний код показує підказку: потрібний аргумент виділено, рядок з курсором не закрито."""
+    set_code(page, page.locator('[data-probe=card]'), '')
+    page.keyboard.type(code)
+    page.wait_for_timeout(80)
+    problems = page.evaluate(
+        """([name, active]) => {
+          const tip = document.querySelector('.cm-tooltip.sig');
+          if (!tip) return ['підказки немає'];
+          const out = [];
+          const text = (sel) => tip.querySelector(sel)?.textContent;
+          if (text('.sig-name') !== name) out.push(`функція ${text('.sig-name')}, очікувано ${name}`);
+          if ((text('.sig-param.is-active') || '').replace(/^\\*+|=.*/g, '') !== active) out.push(`виділено ${text('.sig-param.is-active')}, очікувано ${active}`);
+          if (!text('.sig-note')) out.push('немає пояснення');
+          const t = tip.getBoundingClientRect();
+          const line = document.querySelector('[data-probe=card] .cm-activeLine').getBoundingClientRect();
+          if (t.bottom > line.top + 1 && t.top < line.bottom - 1) out.push('підказка закриває рядок, який пишуть');
+          if (t.left < 0 || t.right > document.documentElement.clientWidth || t.top < 0) out.push('підказка виходить за вікно');
+          const hit = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
+          if (!hit || !tip.contains(hit)) out.push('підказку чимось закрито або обрізано');
+          return out;
+        }""",
+        [name, active],
+    )
+    return {'checks': 6, 'problems': problems}
+
+
+def assistant_panel(page, scope):
+    """Вміст панелі в одній колонці, поле питання і кнопки в одному ряду."""
+    parts = [
+        probe(page, 'edges', f'{scope} .reveal.assistant', 'both'),
+        probe(page, 'row', f'{scope} .chat-form', ':scope > *', ['top', 'height']),
+        probe(page, 'overflow'),
+    ]
+    return {'checks': sum(p['checks'] for p in parts), 'problems': [x for p in parts for x in p['problems']]}
+
+
+def open_help_page(ctx, base, route, errors):
+    """Урок, де перша картка з рядком-підказкою позначена data-probe=card; повертає (page, текст підказки)."""
+    page = open_page(ctx, base, route, errors)
+    hint = page.evaluate(
+        """() => {
+          const line = [...document.querySelectorAll('.card.exercise .cm-line')].find((l) => l.textContent.trim().startsWith('#'));
+          line.closest('.card.exercise').dataset.probe = 'card';
+          return line.textContent.trim();
+        }"""
+    )
+    return page, hint
+
+
+def check_help(rep, browser, base, w, lesson, errors, height=900):
+    sent = []
+    ctx = browser.new_context(viewport={'width': w, 'height': height}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
+    fake_assistant(ctx, sent)
+    try:
+        page, hint = open_help_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
+        rep.add(f'{w} підказка стартового коду', starter_hint(page, hint))
+        rep.add(f'{w} підказка аргументів: перший', signature_tip(page, 'print(', 'print', 'args'))
+        rep.add(f'{w} підказка аргументів: за іменем', signature_tip(page, 'nums = [3, 1]\nsorted(nums, reverse=', 'sorted', 'reverse'))
+        shot_view(page, f'{w}-help-signature')
+        gone = []
+        page.keyboard.press('Escape')
+        gone.append(('Esc закриває', page.locator('.cm-tooltip.sig').count(), 0))
+        page.keyboard.press('Control+Shift+Space')
+        gone.append(('Ctrl+Shift+Space відкриває', page.locator('.cm-tooltip.sig').count(), 1))
+        page.keyboard.press('End')
+        page.keyboard.type(')')
+        gone.append(('за дужками немає', page.locator('.cm-tooltip.sig').count(), 0))
+        rep.expect(f'{w} підказка аргументів: клавіші', gone)
+
+        call = page.locator('.example .code-static span[data-at]', has_text=re.compile(r'^(print|type|len)$')).first
+        call.hover()
+        page.wait_for_selector('.sig-popup')
+        rep.expect(f'{w} підказка на прикладі', [('функція', page.locator('.sig-popup .sig-name').first.inner_text(), call.inner_text())])
+        shot_view(page, f'{w}-help-hover')
+        page.mouse.move(2, 2)
+        rep.expect(f'{w} підказка на прикладі зникає', [('кількість', page.locator('.sig-popup').count(), 0)])
+
+        scope = '[data-probe=card]'
+        card = page.locator(scope)
+        set_code(page, card, 'x = 42')
+        ask = card.get_by_role('button', name='Асистент')
+        stable(rep, page, f'{w} асистент: кнопки на місці', f'{scope} .actions .btn, {scope} .card-head > *', scope, ask.click)
+        rep.add(f'{w} асистент: порожня панель', assistant_panel(page, scope))
+        card.locator('.chat-prompts .btn').first.click()
+        card.locator('.chat-answer .code-static').wait_for()
+        rep.add(f'{w} асистент: панель з відповіддю', assistant_panel(page, scope))
+        rep.expect(
+            f'{w} асистент: розмова',
+            [
+                ('код учня в запиті', 'x = 42' in sent[-1]['messages'][-1]['content'], True),
+                ('умова вправи в контексті', 'Еталонний розв' in sent[-1]['context'], True),
+                ('пунктів списку', card.locator('.chat-answer li').count(), 2),
+                ('код у відповіді', card.locator('.chat-answer .code-static').inner_text().strip(), 'print("  Київ ".strip())'),
+            ],
+        )
+        shot_view(page, f'{w}-help-chat')
+
+        page.locator('.theory-ask').get_by_role('button', name='Асистент').click()
+        rep.add(f'{w} асистент під теорією', assistant_panel(page, '.theory-ask'))
+        fake_assistant(ctx, sent, error='Ключа немає. Виконай `npm run key`.')
+        field = page.locator('.theory-ask .chat-input')
+        field.fill('що таке зріз?')
+        field.press('Enter')
+        page.locator('.theory-ask .chat-note code').wait_for()
+        rep.expect(f'{w} асистент: помилка', [('питання лишається в полі', field.input_value(), 'що таке зріз?')])
+        rep.add(f'{w} асистент: панель з помилкою', assistant_panel(page, '.theory-ask'))
+        page.close()
+    finally:
+        ctx.close()
+
+
 def check_simple(rep, ctx, base, w, route, name, errors):
     page = open_page(ctx, base, route, errors)
     common_layout(rep, page, w, name)
@@ -544,6 +865,10 @@ def check_mobile(rep, browser, base, data, lesson, task, errors):
         for route, name in (('/', 'огляд'), (f'/lesson/{lesson["id"]}', f'урок {lesson["id"]}'), (f'/task/{task["id"]}', f'задача {task["id"]}'), ('/sandbox', 'пісочниця')):
             page = open_page(ctx, base, route, errors)
             rep.add(f'{w} {name}: прокрутка і межі колонки', probe(page, 'overflow'))
+            rep.add(f'{w} {name}: зайва прокрутка', probe(page, 'needless'))
+            rep.add(f'{w} {name}: рядок прикладу', probe(page, 'row', '.example-bar', '.btn', ['top', 'height']))
+            tall = page.evaluate("Math.max(0, ...[...document.querySelectorAll('.example-bar')].map((b) => b.offsetHeight))")
+            rep.expect(f'{w} {name}: кнопки прикладу в один ряд', [('висота ряду до 36px', tall <= 36, True)])
             rep.add(f'{w} {name}: блоки сторінки в одній колонці', probe(page, 'edges', '.main > .page', 'both'))
             rep.add(f'{w} {name}: шапка по центру ряду', probe(page, 'row', '.topbar', ':scope > *', ['center']))
             r = page.evaluate("(() => { const r = document.querySelector('.main > .page').getBoundingClientRect(); return [r.left, innerWidth - r.right]; })()")
@@ -598,6 +923,15 @@ def check_canaries(rep, browser, base, lesson, task):
         (lesson_route, 'інший проміжок між вправами', '.card.exercise:nth-child(2 of .card.exercise) { margin-bottom: 40px }', 'gaps', ['.main > .page', '.card.exercise']),
         (lesson_route, 'гортання ширше за колонку', '.pager { margin-right: -6px }', 'edges', ['.main > .page', 'both']),
         (lesson_route, "кнопка розв'язку ширшає", '.btn.is-on { padding-inline: 26px }', 'stable', []),
+        ('/lesson/l8-3', 'малюнок: зайва прокрутка', '.visual .rows { position: relative } .visual .rows::after { content: ""; position: absolute; left: 0; width: 3000px; height: 1px }', 'needless', []),
+        ('/lesson/l8-3', 'малюнок: клітинка вужча за текст', '.visual .rows .cell { width: 20px; min-width: 0; overflow: hidden }', 'visuals', []),
+        (lesson_route, 'малюнок: ширший за блок', '.visual .v-parts { width: 1400px; max-width: none }', 'visuals', []),
+        ('/lesson/l6-1', 'малюнок: таблиці на різній висоті', '.v-gap { display: none }', 'visuals', []),
+        ('/lesson/l9-1', 'малюнок: номер поза картинкою', '.v-mark { margin-left: -300px }', 'visuals', []),
+        ('/lesson/l1-2', 'малюнок: висота стрибає між вкладками', '.v-slice + .v-view .picks { grid-template-rows: none }', 'play', []),
+        ('/lesson/l3-2', 'розбір: повзунок рухається між кроками', '.steps-count { min-width: 0 }', 'play', []),
+        ('/lesson/l3-2', 'розбір: колонка значень гуляє', '.steps-var, .steps-value { grid-template-columns: max-content 1fr }', 'play', []),
+        ('/lesson/l3-2', 'розбір: панель стискається', '.steps-body { min-height: 0 !important }', 'play', []),
         (task_route, 'крок у смузі нижче', '.stepper-item:first-child .step-chip { margin-top: 3px }', 'row', ['.stepper', '.step-chip', ['top']]),
         (task_route, 'абзац історії зсунуто', '.prose.story > :first-child { margin-left: 2px }', 'edges', ['.prose', 'left']),
     ]
@@ -615,6 +949,26 @@ def check_canaries(rep, browser, base, lesson, task):
                 res = probe(page, fn, *args)
             fired = bool(res['problems'])
             rep.add(f'{w} канарка: {name}', {'checks': 1, 'problems': [] if fired else ['перевірка не помітила навмисного дефекту']})
+            page.close()
+
+        fake_assistant(ctx, [])
+        helpers = [
+            ('чужий коментар не зникає', '', lambda p: (set_code(p, p.locator('[data-probe=card]'), 'a = 1\n# мій коментар'), starter_hint(p, '# мій коментар'))[1]),
+            ('підказка закриває рядок', '.cm-tooltip.sig { margin-top: 40px }', lambda p: signature_tip(p, 'print(', 'print', 'args')),
+            ('виділено не той аргумент', '', lambda p: signature_tip(p, 'print(1, sep=', 'print', 'args')),
+            ('поле питання зсунуто', '.chat-form { margin-left: 4px }', None),
+            ('кнопка асистента нижча', '.chat-form .btn { height: 30px }', None),
+        ]
+        for name, css, run in helpers:
+            page, _ = open_help_page(ctx, base, lesson_route, [])
+            if css:
+                page.add_style_tag(content=css)
+            if run:
+                res = run(page)
+            else:
+                page.locator('[data-probe=card]').get_by_role('button', name='Асистент').click()
+                res = assistant_panel(page, '[data-probe=card]')
+            rep.add(f'{w} канарка: {name}', {'checks': 1, 'problems': [] if res['problems'] else ['перевірка не помітила навмисного дефекту']})
             page.close()
     finally:
         ctx.close()
@@ -665,12 +1019,43 @@ def check_python(rep, browser, base, data, lesson, task, image_lesson, errors):
                 page.evaluate("document.querySelectorAll('.card.exercise')[1].dataset.probe = 'c2'")
                 rep.add(f'{w} Python: колонки порівняння виводу', probe(page, 'row', '[data-probe=c2] .diff', '.diff-col', ['top', 'height', 'width']))
                 rep.add(f'{w} Python: результат у колонці картки', probe(page, 'edges', '[data-probe=c2] .result', 'both'))
+                rep.add(f'{w} Python: порівняння без зайвої прокрутки', probe(page, 'needless', '[data-probe=c2] .result *'))
+                style = page.add_style_tag(content='.diff-lines { margin: 0 } .diff-line { width: auto; min-width: 0; margin: 0 -6px }')
+                fired = bool(probe(page, 'needless', '[data-probe=c2] .result *')['problems'])
+                rep.expect(f'{w} канарка: зайва прокрутка в порівнянні', [('перевірка помітила дефект', fired, True)])
+                style.evaluate('(el) => el.remove()')
+                page.set_viewport_size({'width': 390, 'height': 844})
+                page.wait_for_timeout(150)
+                rep.add('390 Python: порівняння без зайвої прокрутки', merged(probe(page, 'needless', '[data-probe=c2] .result *'), probe(page, 'overflow')))
+                page.set_viewport_size({'width': w, 'height': 900})
         if lesson['exercises'] > 2:
             c3 = cards.nth(2)
             set_code(page, c3, 'print(1')
             c3.get_by_role('button', name='Запустити').click()
             c3.locator('.out-block.error').wait_for(timeout=PY_TIMEOUT)
             rep.expect(f'{w} Python: синтаксична помилка з поясненням', [('пояснення помилки', c3.locator('.explain').count() > 0, True)])
+        ex = page.locator('.example').first
+        ex.get_by_role('button', name='По кроках').click()
+        ex.locator('.steps').wait_for(timeout=PY_TIMEOUT)
+        page.wait_for_timeout(200)
+        page.evaluate("document.querySelector('.example').dataset.probe = 'steps'")
+        rep.add(f'{w} Python: розбір прикладу, усі кроки', probe(page, 'play', '[data-probe=steps]'))
+        rep.add(f'{w} Python: розбір прикладу без зайвої прокрутки', merged(probe(page, 'needless'), probe(page, 'overflow')))
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.wait_for_timeout(200)
+        rep.add('390 Python: розбір прикладу, усі кроки', merged(probe(page, 'play', '[data-probe=steps]'), probe(page, 'needless'), probe(page, 'overflow')))
+        page.set_viewport_size({'width': w, 'height': 900})
+        total = ex.locator('.steps-range').get_attribute('max')
+        ex.locator('.steps-range').fill(total)
+        rep.expect(
+            f'{w} Python: розбір прикладу',
+            [
+                ('останній крок', re.sub(r'\s', '', ex.locator('.steps-count').inner_text()), f'{total}/{total}'),
+                ('рядок коду підсвічено', ex.locator('.code-static .line.is-now').count() > 0, True),
+            ],
+        )
+        ex.get_by_role('button', name='По кроках').click()
+        rep.expect(f'{w} Python: розбір закрито', [('панель', ex.locator('.steps').count(), 0), ('підсвічені рядки', ex.locator('.line.is-now').count(), 0)])
         shot(page, f'{w}-python-lesson')
         page.close()
 
@@ -794,7 +1179,8 @@ def main():
     t0 = time.time()
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True, args=['--mute-audio'])
+            # Без --hide-scrollbars смуги прокрутки такі, як у звичайному вікні: зайву видно в розкладці.
+            browser = pw.chromium.launch(headless=True, args=['--mute-audio'], ignore_default_args=['--hide-scrollbars'])
             try:
                 for w in widths:
                     print(f'Ширина {w}', flush=True)
@@ -812,9 +1198,17 @@ def main():
                             check_simple(rep, ctx, base, w, '/немає-такої', '404', errors)
                     finally:
                         ctx.close()
+                    if want('help'):
+                        check_help(rep, browser, base, w, lesson, errors)
+                    if want('visuals'):
+                        check_visuals(rep, browser, base, w, lessons, errors)
+                if want('adaptive'):
+                    print('Проміжні ширини', flush=True)
+                    check_adaptive(rep, browser, base, lesson, task, errors)
                 if want('mobile'):
                     print('Мобільна 390', flush=True)
                     check_mobile(rep, browser, base, data, lesson, task, errors)
+                    check_help(rep, browser, base, 390, lesson, errors, height=844)
                 if want('canary'):
                     print('Канарки', flush=True)
                     check_canaries(rep, browser, base, lesson, task)

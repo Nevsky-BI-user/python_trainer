@@ -5,9 +5,31 @@ export default {
     {
       id: 'l6-1',
       title: 'Series та DataFrame',
-      theory: `<p><strong>Series</strong>: одновимірна іменована послідовність (як стовпець таблиці). <strong>DataFrame</strong>: двовимірна таблиця зі стовпцями різних типів.</p>
-<p>Створення DataFrame: <code>pd.DataFrame({"col1": [...], "col2": [...]})</code>.</p>
-<p>Огляд даних: <code>.head()</code>, <code>.tail()</code>, <code>.info()</code>, <code>.describe()</code>, <code>.shape</code>, <code>.columns</code>, <code>.dtypes</code>.</p>`,
+      theory: `<p>Pandas працює з таблицями. Підключають її як <code>import pandas as pd</code>.</p>
+<ul>
+<li><strong>Series</strong>: одна колонка, значення з підписами. <code>pd.Series([10, 20], index=["a", "b"])</code>, підписи задає <code>index</code>. Значення беруть за підписом: <code>s["a"]</code></li>
+<li><strong>DataFrame</strong>: таблиця з кількох колонок. <code>pd.DataFrame({"city": ["Львів", "Одеса"], "sales": [10, 20]})</code>: ключі словника стають назвами колонок</li>
+</ul>
+<figure data-visual="frame"></figure>
+<p>Перший погляд на дані:</p>
+<ul>
+<li><code>df.head(3)</code> і <code>df.tail(3)</code>: перші й останні рядки, без числа 5</li>
+<li><code>df.info()</code>: колонки, їхні типи і скільки в кожній заповнено</li>
+<li><code>df.describe()</code>: середнє, мінімум, максимум і квартилі числових колонок</li>
+<li><code>df.shape</code>: пара (рядки, колонки), <code>df.columns</code>: назви колонок, <code>df.dtypes</code>: їхні типи. Це властивості, вони пишуться без дужок</li>
+<li><code>len(df)</code>: кількість рядків</li>
+</ul>
+<p>Колонку беруть за назвою, <code>df["sales"]</code>, і рахують по ній: <code>.sum()</code>, <code>.mean()</code>, <code>.max()</code>, <code>.min()</code>. Нову колонку створює присвоєння, арифметика йде по рядках: <code>df["tax"] = df["sales"] * 0.2</code>.</p>
+<figure data-visual="columns"></figure>`,
+      visuals: {
+        frame: { kind: 'parts', setup: 'import pandas as pd', code: 'pd.DataFrame({"city": ["Львів", "Одеса"], "sales": [10, 20]})', parts: [['"city"', 'назва колонки'], ['["Львів", "Одеса"]', 'значення цієї колонки згори вниз'], ['"sales"', 'назва наступної колонки'], ['[10, 20]', 'її значення, стільки ж']], result: true },
+        columns: {
+          kind: 'frames',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"city": ["Львів", "Одеса", "Київ"], "sales": [100, 250, 400]})',
+          from: ['df'],
+          ops: ['df.head(2)', 'df["sales"]', 'df["sales"].sum()', { code: 'df["tax"] = df["sales"] * 0.2', show: 'df', fresh: ['tax'] }],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
@@ -136,9 +158,35 @@ print(df["salary"].max())`,
     {
       id: 'l6-2',
       title: 'Pandas: фільтрація і вибірка',
-      theory: `<p>Вибір колонки: <code>df["col"]</code> (Series) або <code>df[["col1","col2"]]</code> (DataFrame).</p>
-<p>Фільтрація: <code>df[df["col"] &gt; 100]</code>. Кілька умов: <code>df[(df["a"] &gt; 10) &amp; (df["b"] &lt; 20)]</code>: обов'язково <code>&amp;</code> та <code>|</code>!</p>
-<p>Корисні: <code>.isin([...])</code>, <code>.between(a,b)</code>, <code>.str.contains(...)</code>, <code>.isna()</code>.</p>`,
+      theory: `<p>Одна колонка це <code>df["city"]</code>, кілька це <code>df[["city", "salary"]]</code>: у подвійних дужках стоїть список назв, і результат лишається таблицею.</p>
+<figure data-visual="columns"></figure>
+<p><strong>Фільтр</strong>: <code>df["salary"] &gt; 100</code> дає <code>True</code>/<code>False</code> для кожного рядка, а <code>df[df["salary"] &gt; 100]</code> лишає рядки, де <code>True</code>. Кілька умов поєднують через <code>&amp;</code> (і), <code>|</code> (або), <code>~</code> (не), кожну беруть у дужки: <code>df[(df["a"] &gt; 10) &amp; (df["b"] &lt; 20)]</code>. Слова <code>and</code> та <code>or</code> тут дають помилку.</p>
+<figure data-visual="filter"></figure>
+<p>Готові перевірки для фільтра:</p>
+<ul>
+<li><code>df["city"].isin(["Львів", "Київ"])</code>: чи є значення у списку</li>
+<li><code>df["price"].between(100, 200)</code>: чи лежить між межами, обидві входять</li>
+<li><code>df["name"].str.contains("Apple")</code>: чи є текст у рядку</li>
+<li><code>df["name"].str.startswith("A")</code>: чи починається рядок з тексту</li>
+<li><code>df["price"].isna()</code>: чи значення пропущене</li>
+</ul>
+<figure data-visual="checks"></figure>
+<p>Аксесор <code>.str</code> відкриває для колонки ті самі методи, що й у звичайних рядків: <code>.str.lower()</code>, <code>.str.strip()</code>, <code>.str.replace(...)</code>.</p>`,
+      visuals: {
+        columns: { kind: 'frames', setup: 'import pandas as pd\ndf = pd.DataFrame({"name": ["Олена", "Петро", "Ірина"], "city": ["Київ", "Львів", "Київ"], "salary": [120, 90, 150]})', from: ['df'], ops: ['df["city"]', 'df[["city", "salary"]]'] },
+        filter: {
+          kind: 'frames',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"name": ["Олена", "Петро", "Ірина", "Тарас"], "city": ["Київ", "Львів", "Київ", "Одеса"], "salary": [120, 90, 80, 150]})',
+          from: ['df'],
+          ops: [{ mask: 'df["salary"] > 100' }, { mask: '(df["salary"] > 100) & (df["city"] == "Київ")' }, { mask: '(df["salary"] > 100) | (df["city"] == "Київ")' }, { mask: '~(df["city"] == "Київ")' }],
+        },
+        checks: {
+          kind: 'frames',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"name": ["Apple TV", "Чохол Apple", "Кабель", "Навушники"], "price": [200, 100, 45, None]})',
+          from: ['df'],
+          ops: [{ mask: 'df["name"].isin(["Кабель", "Навушники"])' }, { mask: 'df["price"].between(100, 200)' }, { mask: 'df["name"].str.contains("Apple")' }, { mask: 'df["name"].str.startswith("Apple")' }, { mask: 'df["price"].isna()' }],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
@@ -270,9 +318,34 @@ print(len(df[df["salary"] >= 50000]))`,
     {
       id: 'l6-3',
       title: 'GroupBy та агрегації',
-      theory: `<p><code>df.groupby("col")</code>: групує дані за значеннями колонки. Потім застосовуй агрегації.</p>
-<p>Прості агрегації: <code>.sum()</code>, <code>.mean()</code>, <code>.count()</code>, <code>.max()</code>, <code>.min()</code>, <code>.std()</code>.</p>
-<p>Кілька агрегацій одночасно: <code>.agg(["sum", "mean", "count"])</code>.</p>`,
+      theory: `<p><code>df.groupby("city")</code> ділить рядки на групи за значенням колонки. Далі обирають, що рахувати і як: <code>df.groupby("city")["salary"].mean()</code> дає середню зарплату для кожного міста.</p>
+<p>Підсумки по групі:</p>
+<ul>
+<li><code>.sum()</code>: сума, <code>.mean()</code>: середнє, <code>.min()</code> і <code>.max()</code>: найменше і найбільше</li>
+<li><code>.count()</code>: скільки заповнених значень, пропуски не рахує</li>
+<li><code>.size()</code>: скільки рядків у групі разом із пропусками, колонку обирати не треба: <code>df.groupby("city").size()</code></li>
+<li><code>.std()</code>: стандартне відхилення, розкид довкола середнього</li>
+<li><code>.agg(["sum", "mean", "count"])</code>: кілька підсумків одразу, кожен стає колонкою</li>
+</ul>
+<figure data-visual="groups"></figure>
+<p>За кількома колонками групують списком: <code>df.groupby(["year", "region"])["sales"].sum()</code>. У результаті в кожного рядка два підписи, рік і регіон.</p>
+<figure data-visual="twokeys"></figure>`,
+      visuals: {
+        groups: {
+          kind: 'frames',
+          paint: 'city',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"city": ["Київ", "Львів", "Київ", "Одеса", "Львів"], "salary": [100, 80, 140, 90, 60]})',
+          from: ['df'],
+          ops: ['df.groupby("city")["salary"].sum()', 'df.groupby("city")["salary"].mean()', 'df.groupby("city").size()', 'df.groupby("city")["salary"].agg(["min", "max", "count"])'],
+        },
+        twokeys: {
+          kind: 'frames',
+          paint: ['year', 'region'],
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"year": [2023, 2023, 2024, 2024, 2024], "region": ["Захід", "Схід", "Захід", "Схід", "Захід"], "sales": [10, 20, 30, 40, 50]})',
+          from: ['df'],
+          ops: ['df.groupby(["year", "region"])["sales"].sum()'],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
@@ -404,9 +477,40 @@ print(df.groupby("type")["value"].agg(["sum","mean"]))`,
     {
       id: 'l6-4',
       title: 'Сортування, merge, очищення',
-      theory: `<p>Сортування: <code>df.sort_values("col")</code>, з кількома: <code>df.sort_values(["a","b"], ascending=[True, False])</code>.</p>
-<p>Об'єднання: <code>pd.merge(df1, df2, on="key")</code>. Опції: <code>how="left"</code>, <code>"right"</code>, <code>"outer"</code>.</p>
-<p>Пропущені значення: <code>.isna()</code>, <code>.dropna()</code>, <code>.fillna(value)</code>. Унікальні: <code>.unique()</code>, <code>.nunique()</code>, <code>.drop_duplicates()</code>.</p>`,
+      theory: `<p><strong>Сортування</strong>: <code>df.sort_values("salary")</code> за зростанням, <code>df.sort_values("salary", ascending=False)</code> за спаданням. За кількома колонками: <code>df.sort_values(["a", "b"], ascending=[True, False])</code>.</p>
+<figure data-visual="sort"></figure>
+<p><strong>Об'єднання таблиць</strong>: <code>pd.merge(df1, df2, on="id")</code> з'єднує рядки, де значення <code>id</code> збігаються. Аргумент <code>how</code> каже, що робити з рядками без пари:</p>
+<ul>
+<li><code>how="inner"</code>: лишити тільки збіги, так працює за замовчуванням</li>
+<li><code>how="left"</code>: усі рядки першої таблиці, <code>how="right"</code>: усі рядки другої</li>
+<li><code>how="outer"</code>: усі рядки обох. Де пари немає, стоять пропуски</li>
+</ul>
+<figure data-visual="merge"></figure>
+<p><strong>Пропуски</strong> (<code>NaN</code>, у коді це <code>np.nan</code>): <code>.isna()</code> показує, де вони, <code>.dropna()</code> прибирає рядки з пропусками, <code>.fillna(0)</code> підставляє значення.</p>
+<figure data-visual="gaps"></figure>
+<p><strong>Повтори</strong>: <code>.unique()</code> дає список різних значень, <code>.nunique()</code> їхню кількість, <code>df.drop_duplicates()</code> прибирає рядки, що повністю повторюються.</p>
+<p>Усі ці методи повертають нову таблицю, тому результат присвоюють: <code>df = df.dropna()</code>.</p>`,
+      visuals: {
+        sort: {
+          kind: 'frames',
+          paint: 'index',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"name": ["Олена", "Петро", "Ірина", "Тарас"], "salary": [120, 90, 150, 100]})',
+          from: ['df'],
+          ops: ['df.sort_values("salary")', 'df.sort_values("salary", ascending=False)'],
+        },
+        merge: {
+          kind: 'frames',
+          paint: 'id',
+          setup: 'import pandas as pd\ndf1 = pd.DataFrame({"id": [1, 2, 3], "name": ["Олена", "Петро", "Ірина"]})\ndf2 = pd.DataFrame({"id": [2, 3, 4], "city": ["Львів", "Київ", "Одеса"]})',
+          from: ['df1', 'df2'],
+          ops: ['pd.merge(df1, df2, on="id")', 'pd.merge(df1, df2, on="id", how="left")', 'pd.merge(df1, df2, on="id", how="right")', 'pd.merge(df1, df2, on="id", how="outer")'],
+        },
+        gaps: {
+          kind: 'rows',
+          setup: 'import numpy as np\nimport pandas as pd\ns = pd.Series([10, np.nan, 30, np.nan, 50])',
+          rows: [['s', 's'], ['s.isna()', 's.isna()'], ['s.dropna()', '[GAP if v != v else v for v in s]'], ['s.fillna(0)', 's.fillna(0)']],
+        },
+      },
       examples: [
         {
           code: `import pandas as pd
