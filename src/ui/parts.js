@@ -1,5 +1,5 @@
 // Дрібні спільні частини сторінок: кнопки, шапка, смужки прогресу, гортання.
-import { h } from './dom.js';
+import { h, visit } from './dom.js';
 import { icon } from './icons.js';
 
 export function button(iconName, label, cls = '', attrs = {}) {
@@ -66,7 +66,7 @@ export function pageHead({ number = null, title, prev, next, prevLabel, nextLabe
  * items: [{ id, href }]; id збігається з id картки вправи.
  */
 export function exerciseStrip(items, theoryHref) {
-  const links = items.map(({ id, href }, i) => h('a', { class: 'ex-link', href, onclick: () => scrollTo(id) }, String(i + 1)));
+  const links = items.map(({ id, href }, i) => h('a', { class: 'ex-link', href, onclick: () => goTo(id) }, String(i + 1)));
   const el = h(
     'nav',
     { class: 'ex-strip', 'aria-label': 'Частини уроку' },
@@ -88,7 +88,10 @@ export function exerciseStrip(items, theoryHref) {
 }
 
 // Повторний клік на ту саму вправу адреси не міняє, тому маршрутизатор його не бачить.
-const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
+const goTo = (id) => {
+  const card = document.getElementById(id);
+  if (card) visit(card);
+};
 
 /** Гортання між сусідами: prev/next = { href, number, title } або null. */
 export function pager(prev, next, { prevLabel, nextLabel, label }) {

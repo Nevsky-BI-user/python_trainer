@@ -4,10 +4,12 @@ import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 
 import { modules, levels } from './content/index.js';
+import { courseContext } from './core/assistant.js';
 import { buildCatalog } from './core/catalog.js';
 import { createStore } from './core/store.js';
 import { createRunner } from './runtime/client.js';
-import { h } from './ui/dom.js';
+import { createAssistant } from './ui/assistant.js';
+import { h, visit } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { parseHash } from './ui/router.js';
 import { createSidebar } from './ui/sidebar.js';
@@ -73,6 +75,7 @@ renderThemeBtn();
 
 const narrow = matchMedia('(max-width: 899.98px)');
 function setDrawer(open) {
+  if (open) assistant?.close();
   app.classList.toggle('nav-open', open);
   scrim.hidden = !open;
   menuBtn.setAttribute('aria-expanded', String(open));
@@ -114,9 +117,20 @@ async function openInSandbox(code) {
   location.hash = '#/sandbox';
 }
 
+/* ---------- Асистент ---------- */
+
+const assistant = createAssistant({ btn: $('chat-btn'), panel: $('assistant'), main, onOpen: () => setDrawer(false) });
+/** Сторінки без власної теми, огляд і 404: питання про курс загалом. */
+const COURSE = {
+  id: 'course',
+  context: () => courseContext(catalog, store.isDone),
+  places: () => [COURSE_PLACE],
+};
+const COURSE_PLACE = { name: 'Курс', title: 'Про курс', prompts: ['З чого почати?', 'Що мені пройти далі?', 'Навіщо аналітику Python?'] };
+
 /* ---------- Маршрутизація ---------- */
 
-const ctx = { store, runner, catalog, toast, confirm: confirmDialog, openInSandbox, refresh };
+const ctx = { store, runner, catalog, assistant, toast, confirm: confirmDialog, openInSandbox, refresh };
 const sidebar = createSidebar(sidebarEl, ctx);
 
 let view = null;
@@ -158,7 +172,8 @@ function route() {
   }
   const anchor = view.anchorId?.(r);
   const target = anchor ? document.getElementById(anchor) : null;
-  if (target) target.scrollIntoView({ block: 'start' });
+  if (fresh) assistant?.show(view.assistant ?? COURSE);
+  if (target) visit(target);
   else if (fresh) window.scrollTo(0, 0);
   sidebar.setActive(r);
   setDrawer(false);

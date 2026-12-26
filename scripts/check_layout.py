@@ -15,8 +15,9 @@
   * проміжні ширини (adaptive): 1100, 900, 768 і 640;
   * заголовок сторінки (head): від 1280 стоїть у шапці на лінії тексту, жодна назва не обрізана,
     номери вправ ведуть до вправ, «Теорія» вгору; вужче заголовок над текстом;
-  * помічники (help): підказка стартового коду, рядок аргументів унизу редактора, панель асистента
-    з підставною відповіддю, до Claude API нічого не надсилається.
+  * помічники (help): підказка стартового коду, рядок аргументів унизу редактора;
+  * асистент (chat): панель праворуч поруч із текстом, рядок під час читання не стрибає, питання
+    несе видиме місце; відповіді підставні, до Claude API нічого не надсилається.
 Потім на одній ширині справжній Python: вправа, крок задачі з еталонами
 попередніх, графік matplotlib, пісочниця. Знімки сторінок: .local/layout/.
 Код виходу 1, якщо знайдено хоч одну розбіжність.
@@ -39,8 +40,8 @@ SHOTS = ROOT / '.local' / 'layout'
 TOL = 1.0
 # Найбільший проміжок між текстом найдовшої назви і числом: проміжок сітки 10 px плюс запас на ch і округлення.
 SLACK = 24
-PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'head', 'help', 'visuals', 'adaptive', 'mobile', 'canary', 'python')
-WIDE = 1280  # від цієї ширини заголовок сторінки стоїть у шапці (main.js)
+PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'head', 'help', 'chat', 'visuals', 'adaptive', 'mobile', 'canary', 'python')
+WIDE = 1280  # від цієї ширини заголовок сторінки стоїть у шапці (main.js), а асистент поруч із текстом
 ADAPTIVE = (1100, 900, 768, 640)
 PY_TIMEOUT = 240_000
 
@@ -549,7 +550,7 @@ def check_head(rep, browser, base, data, errors):
     ctx = browser.new_context(viewport={'width': WIDE, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
     try:
         page = open_page(ctx, base, routes[0], errors)
-        for w in (WIDE, 1440, 1920, WIDE - 1):
+        for w in (WIDE, 1360, 1440, 1600, 1920, WIDE - 1):
             page.set_viewport_size({'width': w, 'height': 900})
             page.wait_for_timeout(100)
             rep.add(f'{w} заголовки: {len(routes)} сторінок', heads(page, w, routes))
@@ -779,8 +780,10 @@ def check_task(rep, ctx, base, w, task, errors):
 ANSWER = 'Метод `strip()` прибирає пробіли по краях:\n\n- на початку\n- у кінці\n\n```python\nprint("  Київ ".strip())\n```\nСпробуй на своєму рядку.'
 
 
-def fake_assistant(ctx, sent, error=None):
-    """Відповідає замість /api/assistant: справжнього ключа і запитів до Claude API перевірка не чіпає."""
+def fake_assistant(ctx, sent, error=None, held=None):
+    """Відповідає замість /api/assistant: справжнього ключа і запитів до Claude API перевірка не чіпає.
+
+    held: список, куди запит кладеться замість негайної відповіді; викликати, щоб відповісти."""
 
     def handle(route):
         if route.request.method == 'GET':
@@ -788,7 +791,8 @@ def fake_assistant(ctx, sent, error=None):
             return
         sent.append(route.request.post_data_json)
         lines = [{'error': error}] if error else [{'text': ANSWER[:40]}, {'text': ANSWER[40:]}, {'stop': 'end_turn'}]
-        route.fulfill(status=200, content_type='application/x-ndjson; charset=utf-8', body='\n'.join(json.dumps(x) for x in lines) + '\n')
+        reply = lambda: route.fulfill(status=200, content_type='application/x-ndjson; charset=utf-8', body='\n'.join(json.dumps(x) for x in lines) + '\n')
+        reply() if held is None else held.append(reply)
 
     ctx.route('**/api/assistant', handle)
 
@@ -849,14 +853,210 @@ def signature_line(page, code, name, active):
     return {'checks': 8, 'problems': problems}
 
 
-def assistant_panel(page, scope):
-    """Вміст панелі в одній колонці, поле питання і кнопки в одному ряду."""
-    parts = [
-        probe(page, 'edges', f'{scope} .reveal.assistant', 'both'),
-        probe(page, 'row', f'{scope} .chat-form', ':scope > *', ['top', 'height']),
+CHAT = """(wide) => {
+  const R = (s) => document.querySelector(s).getBoundingClientRect(), out = [];
+  const chat = R('.chat'), page = R('.main > .page'), top = R('.topbar'), right = document.documentElement.clientWidth;
+  const near = (what, a, b) => { if (Math.abs(a - b) > 1) out.push(`${what}: ${a} і ${b}`); };
+  near('верх панелі не під шапкою', chat.top, top.bottom);
+  near('низ панелі не внизу вікна', chat.bottom, document.documentElement.clientHeight);
+  near('правий край панелі не край вікна', chat.right, right);
+  if (chat.left < -1) out.push(`панель виходить ліворуч на ${-chat.left}px`);
+  if (wide && page.right > chat.left - 16) out.push(`панель налазить на текст: ${page.right} і ${chat.left}`);
+  if (wide && page.width < 540) out.push(`тексту лишилось ${page.width}px`);
+  const foot = document.querySelector('.chat-form').getBoundingClientRect();
+  const asked = [...document.querySelectorAll('.chat-question')].at(-1), answer = [...document.querySelectorAll('.chat-answer')].at(-1);
+  if (asked) {
+    near('питання і поле: правий край', asked.getBoundingClientRect().right, foot.right);
+    near('відповідь і поле: лівий край', answer.getBoundingClientRect().left, foot.left);
+    near('відповідь і поле: правий край', answer.getBoundingClientRect().right, foot.right);
+  }
+  return out;
+}"""
+
+
+def assistant_panel(page, w):
+    """Панель на своєму місці, вміст в одній колонці, поле питання і кнопка в одному ряду."""
+    return merged(
+        {'checks': 9, 'problems': page.evaluate(CHAT, w >= WIDE)},
+        probe(page, 'edges', '.chat-foot', 'both'),
+        probe(page, 'row', '.chat-form', ':scope > *', ['top', 'height']),
+        probe(page, 'row', '.chat-head', ':scope > *', ['center']),
         probe(page, 'overflow'),
-    ]
-    return {'checks': sum(p['checks'] for p in parts), 'problems': [x for p in parts for x in p['problems']]}
+        probe(page, 'needless'),
+    )
+
+
+def mouse_click(page, sel):
+    """Клік мишею без прокрутки, яку locator.click() робить для кнопок у липкій шапці."""
+    r = page.locator(sel).bounding_box()
+    page.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2)
+    page.wait_for_timeout(120)
+
+
+def reading_stays(page, y):
+    """Відкрили і закрили панель посеред тексту: верхній видимий блок і кнопки шапки не рушили."""
+    page.evaluate('(y) => window.scrollTo(0, y)', y)
+    page.wait_for_timeout(80)
+    page.evaluate("window.__block = [...document.querySelectorAll('.theory > *, .card.exercise > *')].find((e) => e.getBoundingClientRect().bottom > document.querySelector('.topbar').getBoundingClientRect().bottom + 12)")
+    state = lambda: page.evaluate("[window.__block, ...document.querySelectorAll('.brand, #py-status, #chat-btn, #theme-btn')].map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className || e.tagName, Math.round(r.top), e === window.__block ? 0 : Math.round(r.left)]; })")
+    before, problems = state(), []
+    for what in ('відкрили', 'закрили'):
+        mouse_click(page, '#chat-btn')
+        problems += [f'{what}: {a} → {b}' for a, b in zip(before, state()) if abs(a[1] - b[1]) > 2 or abs(a[2] - b[2]) > 1]
+    return {'checks': 2 * len(before), 'problems': problems}
+
+
+def one_row(page):
+    """Дії кожної вправи в одному ряду."""
+    rows = page.evaluate("[...document.querySelectorAll('.actions')].map((a) => new Set([...a.querySelectorAll('.btn')].filter((b) => b.offsetWidth).map((b) => b.offsetTop)).size)")
+    return {'checks': len(rows), 'problems': [f'вправа {i + 1}: рядів кнопок {n}' for i, n in enumerate(rows) if n != 1]}
+
+
+def check_chat(rep, browser, base, widths, lesson, task, errors):
+    routes = ((f'/lesson/{lesson["id"]}', 'урок'), ('/', 'огляд'), (f'/task/{task["id"]}', 'задача'), ('/sandbox', 'пісочниця'))
+    for w in widths:
+        ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
+        fake_assistant(ctx, [])
+        try:
+            page = open_page(ctx, base, routes[0][0], errors)
+            for y in (900, 2600):
+                rep.add(f'{w} асистент: рядок на місці, {y}', reading_stays(page, y))
+            mouse_click(page, '#chat-btn')
+            for route, name in routes:
+                page.evaluate('(r) => { location.hash = r; }', f'#{route}')
+                page.wait_for_timeout(100)
+                rep.add(f'{w} асистент, {name}: панель', assistant_panel(page, w))
+                rep.add(f'{w} асистент, {name}: шапка по центру ряду', probe(page, 'row', '.topbar', ':scope > *', ['center']))
+                if w >= WIDE:
+                    rep.add(f'{w} асистент, {name}: кнопки в один ряд', one_row(page))
+                    if name != 'огляд':
+                        rep.add(f'{w} асистент, {name}: заголовок', heads(page, w, [route]))
+                shot_view(page, f'{w}-chat-{route.strip("/").split("/")[0] or "home"}')
+            page.close()
+        finally:
+            ctx.close()
+
+
+def check_talk(rep, browser, base, w, lesson, task, errors):
+    """Розмова: про що питання, що надсилається, що лишається після переходу на іншу сторінку."""
+    sent, held = [], []
+    ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
+    fake_assistant(ctx, sent)
+    route = f'/lesson/{lesson["id"]}'
+    try:
+        page = open_page(ctx, base, route, errors)
+        field, title, log = page.locator('.chat-input'), page.locator('.chat-title'), page.locator('.chat-log')
+        focused = lambda: page.evaluate("document.activeElement.className || document.activeElement.id")
+
+        def go(r):
+            page.evaluate('(r) => { location.hash = r; }', f'#{r}')
+            page.wait_for_timeout(100)
+
+        def ask(text):
+            n = page.locator('.chat-answer').count()
+            field.fill(text)
+            field.press('Enter')
+            page.wait_for_function('(n) => document.querySelectorAll(".chat-answer .code-static").length > n', arg=n)
+            return sent[-1]['messages'][-1]['content']
+
+        keys = [('закрито на старті', page.locator('.chat').is_visible(), False)]
+        page.locator('.card.exercise .cm-content').first.click()
+        page.keyboard.press('Control+i')
+        keys += [('Ctrl+I з редактора відкриває', title.inner_text(), 'Про вправу 1'), ('фокус у полі', focused(), 'chat-input')]
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(60)
+        keys += [('Esc закриває', page.locator('.chat').is_visible(), False), ('фокус повертається в редактор', 'cm-content' in focused(), True)]
+        page.keyboard.press('Control+i')
+        page.keyboard.press('Control+i')
+        page.wait_for_timeout(60)
+        keys.append(('Ctrl+I удруге закриває', page.locator('.chat').is_visible(), False))
+        rep.expect(f'{w} асистент: клавіші', keys)
+
+        page.evaluate('window.scrollTo(0, 0)')
+        mouse_click(page, '#chat-btn')
+        seen = page.evaluate("document.querySelector('.theory > *').innerText.trim().slice(0, 60)")
+        unseen = page.evaluate("document.querySelector('.theory > :last-child').innerText.trim().slice(0, 60)")
+        first = [('на початку уроку', title.inner_text(), 'Про теорію')]
+        page.locator('.chat-prompts .btn').first.click()
+        page.locator('.chat-answer .code-static').wait_for()
+        asked = sent[-1]['messages'][-1]['content']
+        first += [
+            ('видимий текст у питанні', seen in asked, True),
+            ('невидимого тексту немає', unseen in asked, False),
+            ('пунктів списку', page.locator('.chat-answer li').count(), 2),
+            ('код у відповіді', page.locator('.chat-answer .code-static').inner_text().strip(), 'print("  Київ ".strip())'),
+            ('готові питання зникли', page.locator('.chat-prompts').is_visible(), False),
+        ]
+        rep.expect(f'{w} асистент: питання про теорію', first)
+        rep.add(f'{w} асистент: панель з відповіддю', assistant_panel(page, w))
+
+        named = []
+        for i in range(lesson['exercises']):
+            page.locator('.ex-link').nth(i).click()
+            page.wait_for_timeout(120)
+            named.append((f'перехід до вправи {i + 1}', title.inner_text(), f'Про вправу {i + 1}'))
+        rep.expect(f'{w} асистент: місце за прокруткою', named)
+
+        card = page.locator('.card.exercise').nth(1)
+        set_code(page, card, 'x = 42')
+        one, two = ask('чому?'), ask('а далі?')
+        rep.expect(
+            f'{w} асистент: питання про вправу',
+            [
+                ('умова вправи', "Вправа 2, її зараз розв'язує учень" in one, True),
+                ('код учня', 'x = 42' in one, True),
+                ('удруге без повтору', 'x = 42' in two or 'Еталонний' in two, False),
+                ('місце підписано один раз', page.locator('.chat-place').all_inner_texts(), ['Вправа 2']),
+                ('останнє питання зверху', page.evaluate("Math.abs([...document.querySelectorAll('.chat-question')].at(-1).getBoundingClientRect().top - document.querySelector('.chat-log').getBoundingClientRect().top - 14) <= 2"), True),
+            ],
+        )
+        rep.add(f'{w} асистент: панель з розмовою', assistant_panel(page, w))
+        shot_view(page, f'{w}-chat-talk')
+
+        ctx.unroute('**/api/assistant')
+        fake_assistant(ctx, sent, held=held)
+        field.fill('довге питання')
+        field.press('Enter')
+        page.wait_for_timeout(100)
+        go(f'/task/{task["id"]}')
+        other = [('на задачі своя розмова', log.locator('.chat-question').count(), 0), ('місце', title.inner_text(), 'Про крок 1')]
+        page.locator('.stepper .step-chip').nth(1).click()
+        page.wait_for_timeout(120)
+        other.append(('інший крок', title.inner_text(), 'Про крок 2'))
+        held.pop()()
+        page.wait_for_timeout(150)
+        go('/')
+        other.append(('на огляді', title.inner_text(), 'Про курс'))
+        go(route)
+        other += [('розмова уроку на місці', log.locator('.chat-question').count(), 4), ('відповідь прийшла без нас', log.locator('.chat-answer .code-static').count(), 4)]
+        rep.expect(f'{w} асистент: перехід між сторінками', other)
+
+        ctx.unroute('**/api/assistant')
+        fake_assistant(ctx, sent, error='Ключа немає. Виконай `npm run key`.')
+        field.fill('що таке зріз?')
+        field.press('Enter')
+        page.locator('.chat-note code').wait_for()
+        rep.expect(f'{w} асистент: помилка', [('питання лишається в полі', field.input_value(), 'що таке зріз?')])
+        rep.add(f'{w} асистент: панель з помилкою', assistant_panel(page, w))
+        page.get_by_role('button', name='Нова розмова').click()
+        rep.expect(f'{w} асистент: нова розмова', [('питань', log.locator('.chat-question').count(), 0), ('готові питання знову є', page.locator('.chat-prompts').is_visible(), True)])
+        page.close()
+    finally:
+        ctx.close()
+
+
+def check_online(rep, browser, lesson, errors):
+    """Не на цьому компʼютері (GitHub Pages) сервера з ключем немає: ні кнопок, ні панелі."""
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce', locale='uk-UA')
+    host = 'https://trainer.example/'
+    ctx.route(f'{host}**', lambda r: r.fulfill(path=str(ROOT / 'dist' / (r.request.url.split('#')[0].split('?')[0][len(host):] or 'index.html'))))
+    try:
+        page = open_page(ctx, host, f'/lesson/{lesson["id"]}', errors)
+        page.keyboard.press('Control+i')
+        rep.expect('Сайт без асистента', [(sel, page.locator(sel).count() and page.locator(sel).first.is_visible(), want) for sel, want in (('#chat-btn', False), ('.chat', False), ('.ask-btn', 0))])
+        page.close()
+    finally:
+        ctx.close()
 
 
 def open_help_page(ctx, base, route, errors):
@@ -873,9 +1073,7 @@ def open_help_page(ctx, base, route, errors):
 
 
 def check_help(rep, browser, base, w, lesson, errors, height=900):
-    sent = []
     ctx = browser.new_context(viewport={'width': w, 'height': height}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
-    fake_assistant(ctx, sent)
     try:
         page, hint = open_help_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
         rep.add(f'{w} підказка стартового коду', starter_hint(page, hint))
@@ -916,36 +1114,6 @@ def check_help(rep, browser, base, w, lesson, errors, height=900):
         shot_view(page, f'{w}-help-hover')
         page.mouse.move(2, 2)
         rep.expect(f'{w} підказка на прикладі зникає', [('кількість', page.locator('.sig-popup').count(), 0)])
-
-        scope = '[data-probe=card]'
-        card = page.locator(scope)
-        set_code(page, card, 'x = 42')
-        ask = card.get_by_role('button', name='Асистент')
-        stable(rep, page, f'{w} асистент: кнопки на місці', f'{scope} .actions .btn, {scope} .card-head > *', scope, ask.click)
-        rep.add(f'{w} асистент: порожня панель', assistant_panel(page, scope))
-        card.locator('.chat-prompts .btn').first.click()
-        card.locator('.chat-answer .code-static').wait_for()
-        rep.add(f'{w} асистент: панель з відповіддю', assistant_panel(page, scope))
-        rep.expect(
-            f'{w} асистент: розмова',
-            [
-                ('код учня в запиті', 'x = 42' in sent[-1]['messages'][-1]['content'], True),
-                ('умова вправи в контексті', 'Еталонний розв' in sent[-1]['context'], True),
-                ('пунктів списку', card.locator('.chat-answer li').count(), 2),
-                ('код у відповіді', card.locator('.chat-answer .code-static').inner_text().strip(), 'print("  Київ ".strip())'),
-            ],
-        )
-        shot_view(page, f'{w}-help-chat')
-
-        page.locator('.theory-ask').get_by_role('button', name='Асистент').click()
-        rep.add(f'{w} асистент під теорією', assistant_panel(page, '.theory-ask'))
-        fake_assistant(ctx, sent, error='Ключа немає. Виконай `npm run key`.')
-        field = page.locator('.theory-ask .chat-input')
-        field.fill('що таке зріз?')
-        field.press('Enter')
-        page.locator('.theory-ask .chat-note code').wait_for()
-        rep.expect(f'{w} асистент: помилка', [('питання лишається в полі', field.input_value(), 'що таке зріз?')])
-        rep.add(f'{w} асистент: панель з помилкою', assistant_panel(page, '.theory-ask'))
         page.close()
     finally:
         ctx.close()
@@ -1054,6 +1222,7 @@ def check_canaries(rep, browser, base, lesson, task):
             page.close()
 
         fake_assistant(ctx, [])
+        chat = lambda p: (mouse_click(p, '#chat-btn'), assistant_panel(p, w))[1]
         helpers = [
             ('чужий коментар не зникає', '', lambda p: (set_code(p, p.locator('[data-probe=card]'), 'a = 1\n# мій коментар'), starter_hint(p, '# мій коментар'))[1]),
             ('підказка закриває рядок', '.sig-dock { height: 125px }', lambda p: signature_line(p, 'print(', 'print', 'args')),
@@ -1063,18 +1232,17 @@ def check_canaries(rep, browser, base, lesson, task):
             ('заголовок не на лінії тексту', '.topbar-slot { margin-left: 16px }', lambda p: heads(p, w, [lesson_route])),
             ('назву в шапці обрізано', '.topbar-slot .page-title { max-width: 60px }', lambda p: heads(p, w, [lesson_route])),
             ('заголовок налазить на стан Python', '.topbar-slot .ex-strip { min-width: 900px }', lambda p: heads(p, w, [lesson_route])),
-            ('поле питання зсунуто', '.chat-form { margin-left: 4px }', None),
-            ('кнопка асистента нижча', '.chat-form .btn { height: 30px }', None),
+            ('поле питання зсунуто', '.chat-form { margin-left: 4px }', chat),
+            ('кнопка асистента нижча', '.chat-form .btn { height: 30px }', chat),
+            ('панель поверх тексту', '.chat-open .app { grid-template-columns: var(--sidebar-w) minmax(0, 1fr) 0 } .chat { margin-left: -340px }', chat),
+            ('рядок стрибає з панеллю', 'body { --test: 1 }', lambda p: (p.evaluate('window.scrollBy = () => {}'), reading_stays(p, 900))[1]),
+            ('дії вправи у два ряди', '.actions .btn { min-width: 200px }', one_row),
         ]
         for name, css, run in helpers:
             page, _ = open_help_page(ctx, base, lesson_route, [])
             if css:
                 page.add_style_tag(content=css)
-            if run:
-                res = run(page)
-            else:
-                page.locator('[data-probe=card]').get_by_role('button', name='Асистент').click()
-                res = assistant_panel(page, '[data-probe=card]')
+            res = run(page)
             rep.add(f'{w} канарка: {name}', {'checks': 1, 'problems': [] if res['problems'] else ['перевірка не помітила навмисного дефекту']})
             page.close()
     finally:
@@ -1312,6 +1480,11 @@ def main():
                 if want('head'):
                     print('Заголовки', flush=True)
                     check_head(rep, browser, base, data, errors)
+                if want('chat'):
+                    print('Асистент', flush=True)
+                    check_chat(rep, browser, base, (WIDE, 1440, 1680, 1920, 1100, 390), lesson, task, errors)
+                    check_talk(rep, browser, base, 1440, lesson, task, errors)
+                    check_online(rep, browser, lesson, errors)
                 if want('adaptive'):
                     print('Проміжні ширини', flush=True)
                     check_adaptive(rep, browser, base, lesson, task, errors)

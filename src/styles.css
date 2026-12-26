@@ -11,6 +11,7 @@
   --page-w: 920px;
   --main-pad: clamp(16px, 4vw, 56px);
   --sig-h: 34px;
+  --chat-w: 0px;
   --radius: 14px;
   --radius-s: 10px;
   --cell: 24px;
@@ -295,6 +296,7 @@ img {
 }
 
 .main {
+  container: main / inline-size;
   min-width: 0;
   padding: 24px var(--main-pad) 96px;
   background-image:
@@ -783,7 +785,7 @@ img {
 .topbar-slot {
   flex: 1;
   min-width: 0;
-  margin-left: max(var(--main-pad), (100% + 36px - var(--sidebar-w) - var(--page-w)) / 2);
+  margin-left: max(var(--main-pad), (100% + 36px - var(--sidebar-w) - var(--chat-w) - var(--page-w)) / 2);
 }
 
 .topbar-slot > .page-head {
@@ -1452,23 +1454,104 @@ img {
 
 /* ---------- Асистент ---------- */
 
-.theory-ask {
-  margin-top: 12px;
+/* Від 1280 px стовпчик поруч із текстом: сторінка посувається, а не ховається під ним.
+   Вужче місця на обох немає, тому панель лягає поверх правого краю, на телефоні на всю ширину. */
+.chat {
+  position: fixed;
+  top: var(--topbar-h);
+  right: 0;
+  bottom: 0;
+  z-index: 34;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 400px);
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-l);
 }
 
-.reveal.assistant {
+@media (min-width: 1280px) {
+  :root.chat-open {
+    --chat-w: clamp(340px, 24vw, 420px);
+    --main-pad: 24px;
+  }
+
+  .chat-open .app {
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--chat-w);
+  }
+
+  .chat {
+    position: sticky;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    height: calc(100vh - var(--topbar-h));
+    height: calc(100dvh - var(--topbar-h));
+    box-shadow: none;
+  }
+}
+
+#chat-btn {
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+#chat-btn.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.chat-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.chat-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 600 14px/1.3 var(--font-body);
+}
+
+.chat-slot {
   display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.chat-foot {
+  display: grid;
+  flex: none;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  padding: 10px 16px 16px;
 }
 
 .chat-log {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 10px;
-  max-height: min(60vh, 520px);
+  min-height: 0;
+  padding: 14px 5px 14px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Місце під тонку смугу (11 px) є завжди: з полем 5 px правий край збігається з полем питання. */
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+.chat-log:focus-visible {
+  outline-offset: -2px;
 }
 
 .chat-log > * {
@@ -1477,19 +1560,30 @@ img {
 
 .chat-question {
   justify-self: end;
-  max-width: 85%;
-  margin: 0;
+  max-width: 90%;
   padding: 7px 12px;
   border-radius: var(--radius-s);
   background: var(--accent-soft);
   color: var(--ink);
   font-size: 14.5px;
-  white-space: pre-wrap;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
+.chat-question p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.chat-place {
+  display: block;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .chat-answer {
-  font-size: 15px;
+  font-size: 14.5px;
   overflow-wrap: anywhere;
 }
 
@@ -3052,7 +3146,7 @@ img {
 
 .toasts {
   position: fixed;
-  right: 16px;
+  right: calc(var(--chat-w) + 16px);
   bottom: 16px;
   z-index: 60;
   display: grid;
@@ -3167,14 +3261,54 @@ img {
 
 /* ---------- Ширини ---------- */
 
-/* Найдовша назва і сім вправ у шапці на 1280: підпис перед номерами поступається місцем. */
-@media (max-width: 1359.98px) {
+/* Найдовша назва і сім вправ у шапці: спершу поступається підпис асистента, на 1280 ще й
+   підпис перед номерами і довгий стан Python (увесь текст у підказці). */
+@media (min-width: 1280px) and (max-width: 1599.98px), (max-width: 899.98px) {
+  #chat-btn {
+    width: 36px;
+    padding: 0;
+  }
+
+  #chat-btn > span:last-child {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1439.98px) {
+  .py-status {
+    max-width: 120px;
+  }
+
   .topbar-slot .ex-label {
     display: none;
   }
 }
 
-@media (max-width: 1100px) {
+/* За шириною сторінки, а не вікна: її забирають і зміст ліворуч, і асистент праворуч. */
+@container main (max-width: 796px) {
+  /* Назва поточного кроку стоїть у його картці, решта в підказках. */
+  .step-chip {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .step-title {
+    display: none;
+  }
+
+  /* Усі дії вправи в один ряд. Панель уже відкрита і сама знає, про яку вправу мова. */
+  .actions {
+    gap: 6px;
+  }
+
+  .actions .btn:not(.icon-only) {
+    padding: 0 10px;
+  }
+
+  .chat-open .ask-btn {
+    display: none;
+  }
+
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3193,6 +3327,12 @@ img {
 
   .level-progress .bar {
     flex: 1;
+  }
+}
+
+@container main (max-width: 640px) {
+  .chat-open .actions .btn:not(.icon-only) .ico {
+    display: none;
   }
 }
 
@@ -3242,7 +3382,13 @@ img {
   }
 
   .py-status {
+    flex: 0 1 auto;
+    min-width: 0;
     padding: 0 10px;
+  }
+
+  .topbar:has(#chat-btn:not([hidden])) .brand-text {
+    display: none;
   }
 
   .main {
@@ -3349,15 +3495,6 @@ img {
     margin: 0 -14px;
     padding-right: 14px;
     padding-left: calc((var(--indent, 0) + 2) * 1ch + 14px);
-  }
-
-  .step-chip {
-    justify-content: center;
-    padding: 0;
-  }
-
-  .step-title {
-    display: none;
   }
 
   .pager {

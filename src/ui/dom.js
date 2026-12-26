@@ -33,6 +33,20 @@ function breakCode(root) {
   }
 }
 
+/** Яку частку елемента видно під шапкою, від 0 до 1; вищий за вікно рахується від висоти вікна. */
+export function seenPart(el) {
+  const r = el.getBoundingClientRect();
+  const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
+  const seen = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, top);
+  return r.height ? Math.max(0, seen) / Math.min(r.height, window.innerHeight - top) : 0;
+}
+
+/** Перехід до картки за посиланням. Подія visit каже асистенту, що мова тепер про неї. */
+export function visit(el) {
+  el.scrollIntoView({ block: 'start' });
+  el.dispatchEvent(new CustomEvent('visit', { bubbles: true }));
+}
+
 export function clear(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
   return el;

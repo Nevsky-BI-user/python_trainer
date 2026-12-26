@@ -1,6 +1,5 @@
 // Пісочниця: вільний код без перевірки, зберігається між сесіями.
 import { h } from '../dom.js';
-import { createAssistant } from '../assistant.js';
 import { createEditor } from '../editor.js';
 import { createSteps } from '../steps.js';
 import { renderResult, renderPending, renderInfra } from '../result.js';
@@ -44,12 +43,8 @@ export function sandboxView(ctx) {
   const steps = createSteps({ runner, code: () => editor.getValue(), mark: (lines) => editor.markStep(lines) });
 
   let last = null;
-  const assistant = createAssistant({
-    id: SANDBOX_ID,
-    context: sandboxContext,
-    attempt: () => describeAttempt({ code: editor.getValue(), last }),
-    prompts: PROMPTS,
-  });
+  const place = { name: 'Пісочниця', title: 'Про код у пісочниці', state: () => describeAttempt({ code: editor.getValue(), last }), prompts: PROMPTS };
+  const askBtn = ctx.assistant && button('chat', 'Запитати', 'ghost ask-btn', { title: 'Запитати асистента' });
 
   let busy = false;
   async function run() {
@@ -73,6 +68,7 @@ export function sandboxView(ctx) {
   }
 
   runBtn.addEventListener('click', run);
+  askBtn?.addEventListener('click', () => ctx.assistant.ask(place));
   resetBtn.addEventListener('click', async () => {
     if (editor.getValue() !== SANDBOX_DEFAULT && !(await ctx.confirm('Повернути початковий код пісочниці? Поточний код буде замінено.', 'Повернути'))) return;
     editor.setValue(SANDBOX_DEFAULT);
@@ -88,10 +84,9 @@ export function sandboxView(ctx) {
       'section',
       { class: 'card exercise' },
       h('div', { class: 'editor-shell tall' }, host),
-      h('div', { class: 'actions' }, runBtn, steps.btn, h('span', { class: 'actions-spacer' }), assistant.btn, resetBtn),
+      h('div', { class: 'actions' }, runBtn, steps.btn, h('span', { class: 'actions-spacer' }), askBtn, resetBtn),
       steps.box,
       result,
-      assistant.box,
     ),
   );
 
@@ -100,9 +95,7 @@ export function sandboxView(ctx) {
     el,
     head: pageHead({ title: 'Пісочниця' }),
     title: 'Пісочниця',
-    destroy() {
-      assistant.destroy();
-      editor.view.destroy();
-    },
+    assistant: { id: SANDBOX_ID, context: sandboxContext, places: () => [place] },
+    destroy: () => editor.view.destroy(),
   };
 }
