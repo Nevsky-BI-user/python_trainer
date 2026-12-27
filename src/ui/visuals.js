@@ -111,7 +111,7 @@ function trace(spec, d) {
   return h('div', { class: 'v-trace' }, pre, stepsView({ answer: d, code: spec.code, mark: (lines) => markLines(pre, lines) }));
 }
 
-const rows = (spec, d) => [rowsView(d.rows), d.then.length ? h('div', { class: 'v-then' }, d.then.map((t) => result(t.code, t.v))) : null];
+const rows = (spec, d) => [rowsView(d.rows, !spec.chars), d.then.length ? h('div', { class: 'v-then' }, d.then.map((t) => result(t.code, t.v))) : null];
 
 const table = (spec, d) => [spec.title ? code(spec.title) : null, valueView(d.v)];
 

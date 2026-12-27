@@ -101,13 +101,13 @@ export function tableView(pic, { paint = null, keep = null, fresh = [], pick = n
   return h('div', { class: 'vt-box' }, h('table', { class: `vt${plain ? ' vt-plain' : ''}` }, head && h('thead', {}, head), h('tbody', {}, rows)), hidden.length ? h('div', { class: 'val-more' }, `усього ${hidden.join(', ')}`) : null);
 }
 
-/** Рядки однакової довжини один під одним: стовпчик показує шлях одного елемента. */
-export function rowsView(rows) {
+/** Рядки однакової довжини один під одним: стовпчик показує шлях одного елемента. quoted: false, якщо в клітинках символи одного тексту. */
+export function rowsView(rows, quoted = true) {
   const n = Math.max(...rows.map(([, cells]) => cells.length));
   const el = h(
     'div',
     { class: 'rows', style: `--n:${n}` },
-    rows.map(([label, cells]) => [h('code', { class: 'rows-label' }, label), Array.from({ length: n }, (_, i) => cell(cells[i] ?? null))]),
+    rows.map(([label, cells]) => [h('code', { class: 'rows-label' }, label), Array.from({ length: n }, (_, i) => cell(cells[i] ?? null, '', quoted))]),
   );
   let width = 0;
   new ResizeObserver(() => {
