@@ -583,7 +583,7 @@ print(top["visits"].sum())`,
           expected: `803`,
           check: `import pandas as pd
 top = need("top", pd.DataFrame)
-expect(len(top) == 2, "У top має бути рівно два рядки: спершу limit(2), тоді toPandas()")`,
+expect(len(top) == 2, "У top має бути рівно два рядки")`,
           hint: 'Спершу зменш таблицю (orderBy, limit), тоді toPandas().',
         },
       ],

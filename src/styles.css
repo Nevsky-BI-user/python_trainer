@@ -1935,8 +1935,7 @@ button > .fn-name {
   color: var(--err);
 }
 
-.out-block,
-.diff-col {
+.out-block {
   min-width: 0;
   padding: 10px 14px 12px;
   border: 1px solid var(--line);
@@ -1944,8 +1943,7 @@ button > .fn-name {
   background: var(--surface-2);
 }
 
-.out-block > .out-label,
-.diff-col > .out-label {
+.out-block > .out-label {
   margin-bottom: 8px;
 }
 
@@ -1973,18 +1971,12 @@ button > .fn-name {
   font-size: 14px;
 }
 
-.diff {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
 /* Підсвітка рядка ширша за текст на 6px з кожного боку: місце під неї дає поле блоку. */
-.diff-lines {
+.out-lines {
   margin: 0 -6px;
 }
 
-.diff-line {
+.out-line {
   display: block;
   width: max-content;
   min-width: 100%;
@@ -1992,7 +1984,7 @@ button > .fn-name {
   border-radius: 4px;
 }
 
-.diff-line.mismatch {
+.out-line.wrong {
   background: var(--err-line);
 }
 
@@ -3807,7 +3799,6 @@ button > .fn-name {
     font-size: 12px;
   }
 
-  .diff,
   .v-trace,
   .v-plot {
     grid-template-columns: minmax(0, 1fr);

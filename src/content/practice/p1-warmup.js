@@ -158,8 +158,8 @@ print(f"Втрачено: {lost:.1f}%")`,
 Втрачено: 33.1%`,
           check: `before = need("before", float)
 now = need("now", float)
-expect(approx(before, 100000 / RATES["2021-01"]), "before: 100000 поділити на курс січня 2021 року")
-expect(approx(now, 100000 / RATES["2025-12"]), "now: 100000 поділити на курс грудня 2025 року")`,
+expect(approx(before, 100000 / RATES["2021-01"]), "before неправильне: це 100000 грн у доларах за курсом 2021-01")
+expect(approx(now, 100000 / RATES["2025-12"]), "now неправильне: це 100000 грн у доларах за курсом 2025-12")`,
         },
       ],
     },
@@ -215,10 +215,10 @@ print(sales[4])`,
 {'date': '2026-03-03', 'point': 'Оболонь', 'amount': 1420.3}`,
           check: `sales = need("sales", list)
 rows = [r for r in LOG.splitlines() if r.strip()]
-expect(len(sales) == len(rows), f"У sales має бути {len(rows)} записів (без порожніх рядків), а зараз {len(sales)}")
+expect(len(sales) == len(rows), f"У sales не та кількість записів, зараз {len(sales)}: порожні рядки пропускай, решту бери")
 expect(all(isinstance(r, dict) and set(r) == {"date", "point", "amount"} for r in sales), "Кожен запис має бути словником з ключами date, point, amount")
 expect(all(isinstance(r["amount"], float) for r in sales), "amount має бути float, а не рядком")
-expect(all(r["point"] == r["point"].strip() and r["date"] == r["date"].strip() for r in sales), "У date чи point лишились пробіли по краях: почисть кожну частину strip()")
+expect(all(r["point"] == r["point"].strip() and r["date"] == r["date"].strip() for r in sales), "У date чи point лишились пробіли по краях")
 expect([r["point"] for r in sales] == [r.split(";")[1].strip() for r in rows], "Порядок записів має бути таким самим, як у LOG")
 expect(approx(sum(r["amount"] for r in sales), sum(float(r.split(";")[2]) for r in rows)), "Сума amount не збігається з журналом: перевір перетворення виручки")`,
         },
@@ -250,11 +250,11 @@ order = []
 for r in LOG.splitlines():
     if r.strip() and r.split(";")[1].strip() not in order:
         order.append(r.split(";")[1].strip())
-expect(list(totals) == order, f"Ключі totals мають іти в порядку першої появи: {order}")
-expect(list(shifts) == order, f"Ключі shifts мають іти в порядку першої появи: {order}")
+expect(list(totals) == order, f"Ключі totals: кожна точка один раз, у порядку першої появи, а зараз {list(totals)}")
+expect(list(shifts) == order, f"Ключі shifts: кожна точка один раз, у порядку першої появи, а зараз {list(shifts)}")
 for p in order:
     rows = [r for r in LOG.splitlines() if r.strip() and r.split(";")[1].strip() == p]
-    expect(shifts[p] == len(rows), f"У точки {p} має бути {len(rows)} змін, а в shifts {shifts[p]}")
+    expect(shifts[p] == len(rows), f"Кількість змін точки {p} неправильна, у shifts зараз {shifts[p]}")
     expect(approx(totals[p], sum(float(r.split(";")[2]) for r in rows)), f"Виручка точки {p} у totals не збігається з журналом")`,
         },
         {
@@ -287,11 +287,11 @@ avg_shift = need("avg_shift", dict)
 share = need("share", dict)
 rows = [r.split(";") for r in LOG.splitlines() if r.strip()]
 total = sum(float(r[2]) for r in rows)
-expect(approx(grand_total, total), f"grand_total має бути {total:.2f}")
+expect(approx(grand_total, total), f"grand_total: сума виручки всіх точок, а зараз {grand_total}")
 for p in sorted({r[1].strip() for r in rows}):
     amounts = [float(r[2]) for r in rows if r[1].strip() == p]
-    expect(p in avg_shift and approx(avg_shift[p], round(sum(amounts) / len(amounts), 2)), f"Середня зміна точки {p} має бути {sum(amounts) / len(amounts):.2f}")
-    expect(p in share and approx(share[p], round(sum(amounts) / total * 100, 1)), f"Частка точки {p} має бути {sum(amounts) / total * 100:.1f}")
+    expect(p in avg_shift and approx(avg_shift[p], round(sum(amounts) / len(amounts), 2)), f"Середня зміна точки {p} неправильна, зараз {avg_shift.get(p)}")
+    expect(p in share and approx(share[p], round(sum(amounts) / total * 100, 1)), f"Частка точки {p} неправильна, зараз {share.get(p)}")
 expect(approx(sum(share.values()), 100), "Частки разом мають давати 100")`,
         },
         {
@@ -386,8 +386,8 @@ print(cleaned[:3])`,
           check: `cleaned = need("cleaned", list)
 ref = [e.strip().lower() for e in RAW_EMAILS if e.strip()]
 expect("" not in cleaned, "У cleaned лишились порожні рядки")
-expect(all(e == e.strip().lower() for e in cleaned), "Не всі адреси почищені: потрібні strip() і lower()")
-expect(len(cleaned) == len(ref), f"У cleaned має бути {len(ref)} адрес, а зараз {len(cleaned)}")
+expect(all(e == e.strip().lower() for e in cleaned), "Не всі адреси почищені: пробілів по краях і великих літер не має бути")
+expect(len(cleaned) == len(ref), f"У cleaned не та кількість адрес, зараз {len(cleaned)}")
 expect(cleaned == ref, "Адреси мають іти в тому самому порядку, що й у RAW_EMAILS")`,
         },
         {
@@ -431,7 +431,7 @@ for e in expected_bad:
     expect(e in invalid, f"Адреса {e} бита, вона має бути в invalid")
     expect(e not in valid, f"Адреса {e} бита, їй не місце у valid")
 expect(len(valid) + len(invalid) == len(cleaned), "Кожна адреса з cleaned має потрапити рівно в один зі списків")
-expect(invalid == expected_bad, f"У invalid мають бути рівно ці адреси в такому порядку: {expected_bad}")
+expect(invalid == expected_bad, "У invalid є зайві адреси або не той порядок: він має бути як у cleaned")
 expect(valid == [e for e in cleaned if e not in expected_bad], "valid має містити всі інші адреси в порядку cleaned")`,
         },
         {
@@ -453,7 +453,7 @@ for e in valid:
     if e not in ref:
         ref.append(e)
 expect(len(unique) == len(set(unique)), "У unique ще є повтори")
-expect(sorted(unique) == sorted(ref), f"У unique мають бути рівно {len(ref)} різних адрес з valid")
+expect(sorted(unique) == sorted(ref), f"У unique мають бути всі різні адреси з valid і лише вони, а зараз їх {len(unique)}")
 expect(unique == ref, "Порядок має бути як у першої появи адреси у valid: set його губить")`,
         },
         {
@@ -482,9 +482,9 @@ kvitka.com.ua: 2
 ref = {}
 for e in unique:
     ref.setdefault(e.split("@")[1], []).append(e)
-expect(set(by_domain) == set(ref), f"Домени в by_domain мають бути: {sorted(ref)}")
+expect(set(by_domain) == set(ref), f"Домени в by_domain не ті, зараз {sorted(by_domain)}: домен це текст після @")
 for d in ref:
-    expect(by_domain[d] == ref[d], f"Адреси домену {d} мають бути {ref[d]}")`,
+    expect(by_domain[d] == ref[d], f"Адреси домену {d} неправильні, зараз {by_domain[d]}")`,
         },
       ],
     },
@@ -566,9 +566,9 @@ ref = {}
 for row in JOURNAL:
     op, item, qty = row.split(";")
     ref[item] = ref.get(item, 0) + (int(qty) if op == "надходження" else -int(qty))
-expect(set(delta) == set(ref), f"У delta мають бути всі товари з журналу: {list(ref)}")
+expect(set(delta) == set(ref), f"У delta мають бути всі товари з журналу і лише вони, а зараз {list(delta)}")
 for item in ref:
-    expect(delta[item] == ref[item], f"Чиста зміна для {item} має бути {ref[item]:+d}, а зараз {delta[item]}")
+    expect(delta[item] == ref[item], f"Чиста зміна для {item} неправильна, зараз {delta[item]}")
 expect(list(delta) == list(ref), "Товари в delta мають іти в порядку першої появи в журналі")`,
         },
         {
@@ -594,9 +594,9 @@ ref = dict(start)
 for row in JOURNAL:
     op, item, qty = row.split(";")
     ref[item] = ref.get(item, 0) + (int(qty) if op == "надходження" else -int(qty))
-expect(set(current) == set(ref), f"У current мають бути товари: {list(ref)}")
+expect(set(current) == set(ref), f"У current мають бути товари зі stock і нові з журналу, а зараз {list(current)}")
 for item in ref:
-    expect(current[item] == ref[item], f"Залишок {item} має бути {ref[item]}, а зараз {current[item]}")`,
+    expect(current[item] == ref[item], f"Залишок {item} неправильний, зараз {current[item]}")`,
         },
         {
           title: 'Що докупити',
@@ -623,7 +623,7 @@ for i in to_order:
     expect(i in ref, f"{i} не треба замовляти: залишок {current[i]}, мінімум {minimum.get(i)}")
 for i in ref:
     expect(i in to_order, f"{i} нижче мінімуму ({current[i]} < {minimum[i]}), його треба замовити")
-    expect(to_order[i] == ref[i], f"Для {i} треба замовити {ref[i]}: до подвійного мінімуму {2 * minimum[i]}")`,
+    expect(to_order[i] == ref[i], f"Для {i} замовлено {to_order[i]}, це не те: залишок має дорости до подвійного мінімуму")`,
         },
         {
           title: 'Замовлення постачальнику',

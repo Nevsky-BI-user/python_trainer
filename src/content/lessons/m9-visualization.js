@@ -358,7 +358,7 @@ heights = [p.get_height() for p in ax.patches]
 data = [120, 340, 560, 90, 1500, 780, 230, 410, 950, 1800, 670, 310, 205, 860, 1250, 480]
 counts, _ = np.histogram(data, bins=[0, 400, 800, 1200, 1600, 2000])
 expect(len(heights) == 5, f"Межі [0, 400, 800, 1200, 1600, 2000] дають 5 кошиків, а зараз {len(heights)}")
-expect(all(approx(a, b) for a, b in zip(heights, counts)), "Кількість у кошиках не збігається: передай межі списком у bins")
+expect(all(approx(a, b) for a, b in zip(heights, counts)), "Кількість у кошиках не збігається: перевір межі")
 expect(ax.get_ylabel() == "Кількість чеків", "Підпис осі Y має бути «Кількість чеків»")`,
           hint: 'bins приймає не лише число, а й список меж.',
         },
@@ -379,7 +379,7 @@ plt.show()`,
           check: `figs = figures()
 expect(len(figs) == 1, f"Має бути один графік, а зараз {len(figs)}")
 ax = figs[0].axes[0]
-expect(len(ax.collections) == 1, "Потрібна одна діаграма розсіювання: plt.scatter")
+expect(len(ax.collections) == 1, "Потрібна одна діаграма розсіювання")
 pts = ax.collections[0].get_offsets()
 expect(len(pts) == 8, f"Має бути 8 точок, а зараз {len(pts)}")
 xs = [float(p[0]) for p in pts]
@@ -409,7 +409,7 @@ expect(len(figs) == 1, f"Має бути один графік, а зараз {l
 ax = figs[0].axes[0]
 labels = [t.get_text() for t in ax.get_xticklabels()]
 expect(labels == ["Продажі", "Склад", "Підтримка"], f"Підписи ящиків мають бути Продажі, Склад, Підтримка, а зараз {labels}")
-expect(len(ax.get_lines()) >= 18, "Схоже, ящиків менше трьох: передай у boxplot список з трьох списків")
+expect(len(ax.get_lines()) >= 18, "Ящиків має бути три, а зараз менше")
 expect(ax.get_title() == "Час обробки заявки, год", "Назва графіка має бути «Час обробки заявки, год»")`,
           hint: 'plt.boxplot([sales, warehouse, support], tick_labels=[...]).',
         },
@@ -434,7 +434,7 @@ heights = [p.get_height() for p in ax.patches]
 expect(len(heights) == 6, f"Має бути 6 кошиків, а зараз {len(heights)}")
 data = [420, 980, 35000, 610, 1250, 760, 48000, 330, 1890, 540, 2100, 870, 1430, 690, 27500, 1120, 450, 3100, 990, 1660, 720]
 keep = [x for x in data if x < 5000]
-expect(approx(sum(heights), len(keep)), f"У гістограмі має бути {len(keep)} замовлень до 5000 грн, а зараз {int(sum(heights))}")
+expect(approx(sum(heights), len(keep)), f"У гістограмі мають бути всі замовлення до 5000 грн і лише вони, а зараз їх {int(sum(heights))}")
 right = max(p.get_x() + p.get_width() for p in ax.patches)
 expect(right < 5000, "Остання межа гістограми за 5000: оптові замовлення не відкинуто")
 expect(ax.get_title() == "Роздрібні замовлення, грн", "Назва графіка має бути «Роздрібні замовлення, грн»")`,
@@ -465,10 +465,10 @@ expect(len(heights) == 10, f"Дві гістограми по 5 кошиків �
 bins = [0, 300, 600, 900, 1200, 1500]
 c1, _ = np.histogram([820, 950, 1100, 760, 1340, 890, 1020, 680, 1180, 930], bins=bins)
 c2, _ = np.histogram([310, 450, 520, 280, 610, 390, 470, 720, 350, 560], bins=bins)
-expect(all(approx(a, b) for a, b in zip(heights, list(c1) + list(c2))), "Кошики мають бути однакові для обох магазинів: bins=[0, 300, 600, 900, 1200, 1500]")
+expect(all(approx(a, b) for a, b in zip(heights, list(c1) + list(c2))), "Межі кошиків мають бути як в умові й однакові для обох магазинів")
 expect(all(approx(p.get_alpha() or 1, 0.5) for p in ax.patches), "Задай alpha=0.5, щоб стовпці не закривали один одного")
 legend = ax.get_legend()
-expect(legend is not None, "Додай легенду: label=... у hist і plt.legend()")
+expect(legend is not None, "Додай легенду з підписами обох магазинів")
 expect([t.get_text() for t in legend.get_texts()] == ["Центр", "Вокзал"], "Підписи в легенді мають бути «Центр» і «Вокзал»")`,
           hint: 'Два виклики plt.hist з тим самим bins і своїм label, потім plt.legend().',
         },
@@ -650,9 +650,9 @@ expect(len(figs) == 1, f"Має бути один графік, а зараз {l
 ax = figs[0].axes[0]
 expect(len(ax.get_lines()) == 2, f"Має бути 2 лінії, а зараз {len(ax.get_lines())}")
 legend = ax.get_legend()
-expect(legend is not None, "Додай легенду: label=... у plot і ax.legend()")
+expect(legend is not None, "Додай легенду з підписами обох ліній")
 expect([t.get_text() for t in legend.get_texts()] == ["План", "Факт"], "У легенді мають бути «План» і «Факт»")
-expect(any(l.get_visible() for l in ax.get_ygridlines()), "Додай горизонтальну сітку: ax.grid(axis=\\"y\\")")
+expect(any(l.get_visible() for l in ax.get_ygridlines()), "Додай горизонтальну сітку")
 expect(not any(l.get_visible() for l in ax.get_xgridlines()), "Потрібна лише горизонтальна сітка: axis=\\"y\\"")`,
           hint: 'Два ax.plot з label, ax.legend(), ax.grid(axis="y").',
         },
@@ -680,8 +680,8 @@ expect(len(figs) == 1, f"Має бути одна картинка, а зара�
 axes = figs[0].axes
 expect(len(axes) == 2, f"Мають бути 2 області, а зараз {len(axes)}")
 top, bottom = axes
-expect(top.get_position().y0 > bottom.get_position().y0, "Області мають стояти одна під одною: plt.subplots(2, 1, ...)")
-expect(top.get_shared_x_axes().joined(top, bottom), "Вісь X має бути спільною: sharex=True")
+expect(top.get_position().y0 > bottom.get_position().y0, "Області мають стояти одна під одною")
+expect(top.get_shared_x_axes().joined(top, bottom), "Вісь X має бути спільною")
 expect(all(approx(a, b) for a, b in zip(top.get_lines()[0].get_ydata(), [210, 195, 230, 240, 310, 280, 190])), "Зверху має бути лінія orders")
 expect(all(approx(a, b) for a, b in zip(bottom.get_lines()[0].get_ydata(), [12, 9, 15, 11, 22, 18, 8])), "Знизу має бути лінія returns")
 expect(top.get_title() == "Замовлення, шт." and bottom.get_title() == "Повернення, шт.", "Назви областей: «Замовлення, шт.» і «Повернення, шт.»")`,
@@ -711,7 +711,7 @@ plt.show()`,
           check: `figs = figures()
 expect(len(figs) == 1, f"Має бути одна картинка, а зараз {len(figs)}")
 axes = figs[0].axes
-expect(len(axes) == 2, "Друга вісь Y створюється через ax.twinx()")
+expect(len(axes) == 2, "Лінії потрібна друга вісь Y справа")
 bar_ax = [a for a in axes if len(a.patches) > 0]
 line_ax = [a for a in axes if len(a.get_lines()) > 0]
 expect(len(bar_ax) == 1 and len(line_ax) == 1 and bar_ax[0] is not line_ax[0], "Стовпці мають бути на одній осі, лінія на другій")
@@ -753,7 +753,7 @@ axes = figs[0].axes
 expect(len(axes) == 4, f"Мають бути 4 області (2×2), а зараз {len(axes)}")
 titles = [a.get_title() for a in axes]
 expect(titles == ["Dnipro", "Kyiv", "Lviv", "Odesa"], f"Назви областей мають іти за алфавітом: Dnipro, Kyiv, Lviv, Odesa; а зараз {titles}")
-expect(all(axes[0].get_shared_y_axes().joined(axes[0], a) for a in axes[1:]), "Вісь Y має бути спільною: sharey=True")
+expect(all(axes[0].get_shared_y_axes().joined(axes[0], a) for a in axes[1:]), "Вісь Y має бути спільною")
 data = {"Dnipro": [110, 170, 55], "Kyiv": [260, 480, 140], "Lviv": [120, 210, 60], "Odesa": [90, 150, 70]}
 for a in axes:
     hs = [p.get_height() for p in a.patches]
@@ -940,7 +940,7 @@ tops = {}
 for p in ax.patches:
     x = round(p.get_x() + p.get_width() / 2, 3)
     tops[x] = max(tops.get(x, 0), p.get_y() + p.get_height())
-expect(len(tops) == 3, "Сегменти мають стояти в 3 стовпцях: stacked=True")
+expect(len(tops) == 3, "Стовпці мають бути складеними: сегменти один на одному")
 totals = [tops[k] for k in sorted(tops)]
 expect(all(approx(a, b) for a, b in zip(totals, [4.2 + 3.1 + 2.5, 4.6 + 3.4 + 2.2, 5.1 + 3.9 + 2.8])), "Висота кожного стовпця має дорівнювати сумі кварталу")
 expect(ax.get_title() == "Виручка за регіонами, млн грн", "Назва графіка має бути «Виручка за регіонами, млн грн»")`,
@@ -1032,7 +1032,7 @@ df.groupby("city")["amount"].sum().sort_values().plot(kind="barh", ax=axes[1], t
 fig.tight_layout()
 plt.show()`,
           check: `figs = figures()
-expect(len(figs) == 1, f"Обидва графіки мають бути на одній картинці, а зараз картинок {len(figs)}: передай ax=axes[0] і ax=axes[1]")
+expect(len(figs) == 1, f"Обидва графіки мають бути на одній картинці, а зараз картинок {len(figs)}")
 axes = figs[0].axes
 expect(len(axes) == 2, f"Мають бути 2 області, а зараз {len(axes)}")
 left, right = axes

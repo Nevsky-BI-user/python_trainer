@@ -25,6 +25,23 @@ export function compareOutput(actual, expected) {
   return { equal: true, line: null };
 }
 
+/** Що саме не так у виводі. Правильного виводу не називає: його учень має отримати сам. */
+export function describeMismatch(actual, expected) {
+  const a = normalizeOutput(actual).split('\n');
+  const e = normalizeOutput(expected).split('\n');
+  const { equal, line } = compareOutput(actual, expected);
+  if (equal) return '';
+  if (a.join('') === '') return 'Вивід порожній: виведи результат';
+  if (line > a.length) return `Бракує рядків: є ${a.length}, а треба ${e.length}`;
+  if (line > e.length) return `Зайвий вивід після рядка ${e.length}`;
+  const where = a.length === 1 && e.length === 1 ? 'Вивід' : `Рядок ${line}`;
+  const [mine, right] = [a[line - 1], e[line - 1]];
+  const squeeze = (text) => text.replace(/\s+/g, '');
+  if (squeeze(mine) === squeeze(right)) return `${where}: перевір пробіли`;
+  if (mine.toLowerCase() === right.toLowerCase()) return `${where}: перевір великі й малі літери`;
+  return `${where} не збігається з очікуваним`;
+}
+
 /** Корисне навантаження для звичайної вправи уроку. */
 export function exercisePayload(exercise, code) {
   return { code, prelude: [], check: exercise.check || null };
@@ -68,7 +85,7 @@ export function judge(item, result) {
     }
   }
   if (mismatch) {
-    return { passed: false, kind: 'output', message: 'Вивід не збігається з очікуваним', mismatch, line: cmp.line };
+    return { passed: false, kind: 'output', message: describeMismatch(result.stdout, item.expected), mismatch, line: cmp.line };
   }
   return { passed: true, kind: 'ok', message: '', mismatch: false, line: null };
 }

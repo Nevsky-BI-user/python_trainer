@@ -91,7 +91,7 @@ expect(pd.api.types.is_datetime64_any_dtype(pay["ts"]), f"Колонка ts ма
 expect(pay["ts"].notna().all(), "У ts лишились NaT: якийсь із форматів дат не розібрано")
 raw = pd.read_csv(io.StringIO(EVENTS_CSV))
 raw = raw[raw["event"].str.strip().str.lower() == "payment"]
-expect(len(pay) == len(raw), f"Платежів у вивантаженні {len(raw)} (разом з повторами), а в pay {len(pay)}")
+expect(len(pay) == len(raw), f"У pay мають бути всі платежі вивантаження разом з повторами, а зараз {len(pay)}")
 fmt = {"web": "%Y-%m-%d %H:%M:%S", "android": "%d.%m.%Y %H:%M", "ios": "%m/%d/%Y %H:%M"}
 truth = sorted((int(u), pd.Timestamp(datetime.strptime(t, fmt[p]))) for u, t, p in zip(raw["user_id"], raw["event_time"], raw["platform"]))
 got = sorted((int(u), pd.Timestamp(t)) for u, t in zip(pay["user_id"], pay["ts"]))
@@ -126,11 +126,11 @@ for c in ["user_id", "channel", "is_test"]:
 expect(pd.api.types.is_integer_dtype(users["user_id"]), f"user_id у users має бути цілим, як у подіях, а зараз {users['user_id'].dtype}")
 expect(set(users["channel"]) == {"organic", "referral", "promo"}, f"Канали мають бути organic, referral, promo без пробілів і малими літерами, а зараз {sorted(set(users['channel']))}")
 test_ids = {int(u["client"][3:]) for u in json.loads(USERS_JSON) if u["email"].endswith("@test.local")}
-expect(set(users.loc[users["is_test"].astype(bool), "user_id"]) == test_ids, f"is_test має позначати {len(test_ids)} акаунти з поштою на @test.local")
+expect(set(users.loc[users["is_test"].astype(bool), "user_id"]) == test_ids, f"is_test має позначати всі акаунти з поштою на @test.local і лише їх")
 expect("channel" in clean.columns and clean["channel"].notna().all(), "До clean додай канал клієнта з users")
 expect(not clean["user_id"].isin(test_ids).any(), "У clean лишились платежі тестових акаунтів")
 expect(not clean.duplicated(["user_id", "ts"]).any(), "У clean лишились повторно вивантажені платежі")
-expect(len(clean) == 952, f"У clean має бути 952 платежі, а зараз {len(clean)}")`,
+expect(len(clean) == 952, f"У clean не та кількість платежів, зараз {len(clean)}")`,
     },
     {
       title: 'Когорта і місяць життя',
@@ -171,12 +171,12 @@ print(retention.round(2))`,
       check: `counts = need("counts", pd.DataFrame)
 retention = need("retention", pd.DataFrame)
 exp = clean.groupby(["cohort", "life"])["user_id"].nunique().unstack()
-expect(counts.shape == exp.shape, f"counts має форму {exp.shape}: когорти в рядках, місяці життя в колонках, а зараз {counts.shape}")
+expect(counts.shape == exp.shape, f"counts не тієї форми, зараз {counts.shape}: когорти в рядках, місяці життя в колонках")
 expect([int(c) for c in counts.columns] == list(exp.columns), "Колонки counts мають іти за місяцями життя: 0, 1, 2 ...")
 expect(np.allclose(counts.to_numpy(float), exp.to_numpy(float), equal_nan=True), "counts: у клітинці кількість різних клієнтів когорти, що заплатили в цьому місяці життя")
-expect(retention.shape == exp.shape, f"retention має ту саму форму, що й counts: {exp.shape}")
+expect(retention.shape == exp.shape, f"retention має ту саму форму, що й counts, а зараз {retention.shape}")
 share = exp.div(exp[0], axis=0)
-expect(np.allclose(retention.to_numpy(float), share.to_numpy(float), equal_nan=True), "retention: кожен рядок counts, поділений на розмір когорти (значення в колонці 0)")`,
+expect(np.allclose(retention.to_numpy(float), share.to_numpy(float), equal_nan=True), "retention неправильна: це частки від розміру когорти, колонка 0 стає 1.0")`,
     },
     {
       title: 'Теплова карта',
@@ -214,14 +214,14 @@ expect(maps, "На графіку немає теплової карти: поб
 ax, item = maps[0]
 arr = np.ma.masked_invalid(np.ma.asarray(item.get_array(), dtype=float)).filled(np.nan)
 target = retention.to_numpy(float) * 100
-expect(arr.shape == target.shape, f"Карта має форму {target.shape} (когорти x місяці життя), а зараз {arr.shape}")
-expect(np.allclose(arr, target, equal_nan=True, atol=0.01), "Значення карти мають бути утриманням у відсотках: retention * 100")
+expect(arr.shape == target.shape, f"Карта не тієї форми, зараз {arr.shape}: рядки це когорти, колонки це місяці життя")
+expect(np.allclose(arr, target, equal_nan=True, atol=0.01), "Значення карти мають бути утриманням у відсотках")
 labels = [t.get_text() for t in ax.get_yticklabels()]
 missing = [str(p) for p in retention.index if str(p) not in labels]
 expect(not missing, f"Підпиши рядки карти когортами, бракує: {missing}")
 expect(ax.get_xlabel().strip() != "" and ax.get_ylabel().strip() != "", "Підпиши обидві осі")
 expect("%" in ax.get_title(), "У назві графіка вкажи одиницю: %")
-expect(len(fig.axes) >= 2, "Додай шкалу кольорів: fig.colorbar(...)")`,
+expect(len(fig.axes) >= 2, "Додай шкалу кольорів")`,
     },
     {
       title: 'Висновок для маркетингу',
@@ -251,14 +251,14 @@ worst = need("worst", str)
 gap_pp = need("gap_pp", (int, float))
 promo = need("promo", pd.Series)
 ref = retention[3].dropna()
-expect(len(m3) == len(ref), f"У m3 мають бути лише когорти з 3-м місяцем: {len(ref)}, а зараз {len(m3)}")
+expect(len(m3) == len(ref), f"У m3 мають бути лише когорти, де 3-й місяць уже настав, а зараз їх {len(m3)}")
 expect(np.allclose(m3.to_numpy(float), ref.to_numpy(float)), "m3: колонка 3 матриці retention без порожніх значень")
 expect(best == str(ref.idxmax()), f"best: когорта з найбільшим утриманням на 3-му місяці, рядком виду 2025-05, а зараз {best!r}")
 expect(worst == str(ref.idxmin()), f"worst: когорта з найменшим утриманням на 3-му місяці, а зараз {worst!r}")
-expect(approx(gap_pp, round((ref.max() - ref.min()) * 100, 1), tol=1e-9), "gap_pp: різниця best і worst у відсоткових пунктах (частка * 100), 1 знак")
+expect(approx(gap_pp, round((ref.max() - ref.min()) * 100, 1), tol=1e-9), "gap_pp неправильне: різниця best і worst у відсоткових пунктах, 1 знак")
 u = clean.drop_duplicates("user_id")
 ref_promo = (u["channel"] == "promo").groupby(u["cohort"]).mean() * 100
-expect(len(promo) == len(ref_promo), f"promo: по одному значенню на когорту, їх {len(ref_promo)}")
+expect(len(promo) == len(ref_promo), f"promo: по одному значенню на когорту, а зараз їх {len(promo)}")
 expect(np.allclose(promo.to_numpy(float), ref_promo.to_numpy(float), atol=0.051), "promo: частка клієнтів каналу promo серед клієнтів когорти, у відсотках")
 expect(best in OUTPUT and worst in OUTPUT, "Виведи речення-висновок з best і worst")`,
     },
@@ -352,9 +352,9 @@ expect(online["date"].dt.month.nunique() == 12, "Дати мають покри�
 expect(set(online["sku"]) <= set(CATALOG["sku"]), "Артикули мають збігатися з довідником: прибери пробіли і зроби літери великими")
 expect(pd.api.types.is_numeric_dtype(online["revenue"]), f"revenue має бути числом, а зараз {online['revenue'].dtype}")
 rows = ONLINE_CSV.splitlines()[1:]
-expect(len(online) == len(rows), f"У online мають бути всі {len(rows)} рядків вивантаження, а зараз {len(online)}")
+expect(len(online) == len(rows), f"У online мають бути всі рядки вивантаження, а зараз {len(online)}")
 total = sum(float("".join(ch for ch in r.split(";")[3] if ch.isdigit() or ch == ",").replace(",", ".")) for r in rows)
-expect(approx(online["revenue"].sum(), total, tol=1e-9), f"Сума виручки online має бути {total:.2f} грн, а зараз {online['revenue'].sum():.2f}: перевір пробіли між тисячами і десяткову кому")
+expect(approx(online["revenue"].sum(), total, tol=1e-9), f"Сума виручки online неправильна, зараз {online['revenue'].sum():.2f} грн: перевір пробіли між тисячами і десяткову кому")
 expect((online["channel"] == "online").all(), "channel у всіх рядках online дорівнює \\"online\\"")`,
     },
     {
@@ -380,13 +380,13 @@ sales = need("sales", pd.DataFrame)
 expect(sorted(shops.columns) == ["channel", "date", "qty", "revenue", "sku"], f"У shops мають бути колонки date, sku, qty, revenue, channel, а зараз {list(shops.columns)}")
 expect(shops["sku"].notna().all() and set(shops["sku"]) <= set(CATALOG["sku"]), "Кожен код з кас має перетворитися на артикул з CATALOG")
 raw = pd.read_csv(io.StringIO(SHOPS_CSV))
-expect(approx(shops["revenue"].sum(), raw["revenue_kop"].sum() / 100, tol=1e-9), "revenue у shops має бути в гривнях: копійки поділи на 100")
+expect(approx(shops["revenue"].sum(), raw["revenue_kop"].sum() / 100, tol=1e-9), "revenue у shops має бути в гривнях, а не в копійках")
 expect(sorted(sales.columns) == ["channel", "date", "qty", "revenue", "sku"], f"У sales ті самі п'ять колонок, а зараз {list(sales.columns)}")
-expect(len(sales) == len(online) + len(raw), f"У sales мають бути всі рядки обох джерел: {len(online) + len(raw)}, а зараз {len(sales)}")
+expect(len(sales) == len(online) + len(raw), f"У sales мають бути всі рядки обох джерел, а зараз {len(sales)}")
 expect(list(sales.index) == list(range(len(sales))), "Індекс sales має бути 0, 1, 2 ... без повторів")
 expect(not sales.isna().any().any(), "У sales не має бути пропусків: перевір, що назви колонок обох таблиць збігаються")
 total = online["revenue"].sum() + raw["revenue_kop"].sum() / 100
-expect(approx(sales["revenue"].sum(), total, tol=1e-9), f"Загальна виручка sales має бути {total:.2f} грн")`,
+expect(approx(sales["revenue"].sum(), total, tol=1e-9), f"Загальна виручка sales неправильна, зараз {sales['revenue'].sum():.2f} грн")`,
     },
     {
       title: 'ABC за виручкою',
@@ -431,13 +431,13 @@ print(xyz.sort_values("cv").round(3))`,
       check: `monthly = need("monthly", pd.DataFrame)
 xyz = need("xyz", pd.DataFrame)
 m = sales.assign(month=sales["date"].dt.month).groupby(["sku", "month"])["qty"].sum().unstack(fill_value=0).reindex(columns=range(1, 13), fill_value=0)
-expect(monthly.shape == m.shape, f"monthly має форму {m.shape}: 17 артикулів і 12 місяців, а зараз {monthly.shape}")
+expect(monthly.shape == m.shape, f"monthly не тієї форми, зараз {monthly.shape}: артикули в рядках, 12 місяців у колонках")
 expect(np.allclose(monthly.loc[m.index].to_numpy(float), m.to_numpy(float)), "monthly: сума штук за артикулом і місяцем, порожні місяці дорівнюють 0")
 for c in ["cv", "xyz"]:
     expect(c in xyz.columns, f"У xyz має бути колонка {c}")
 cv = m.std(axis=1) / m.mean(axis=1)
 expect(set(xyz.index) == set(cv.index), "Індекс xyz: усі 17 артикулів")
-expect(np.allclose(xyz.loc[cv.index, "cv"].to_numpy(float), cv.to_numpy(float)), "cv: std з ddof=1 (за замовчуванням), поділене на середнє за всі 12 місяців, разом з нульовими")
+expect(np.allclose(xyz.loc[cv.index, "cv"].to_numpy(float), cv.to_numpy(float)), "cv неправильний: рахуй за всі 12 місяців, разом з нульовими")
 ref = np.where(cv <= 0.10, "X", np.where(cv <= 0.25, "Y", "Z"))
 bad = [s for s, a, b in zip(cv.index, xyz.loc[cv.index, "xyz"], ref) if a != b]
 expect(not bad, f"Клас xyz неправильний для {bad}: X до 0.10 включно, Y до 0.25 включно, далі Z")`,
@@ -502,16 +502,16 @@ expect(bar_axes, "На графіку немає стовпців виручки
 ax = bar_axes[0]
 heights = [p.get_height() for p in ax.patches]
 target = (abc["revenue"] / 1000).to_numpy(float)
-expect(len(heights) == len(target), f"Стовпців має бути {len(target)}, по одному на товар, а зараз {len(heights)}")
+expect(len(heights) == len(target), f"Стовпців має бути по одному на товар, а зараз {len(heights)}")
 expect(np.allclose(heights, target, rtol=1e-6), "Висоти стовпців: виручка товару в тисячах гривень у порядку abc")
 expect(all(h >= 0 for h in heights), "Стовпці мають іти від нуля")
 twins = [a for a in fig.axes if a is not ax and a.get_shared_x_axes().joined(a, ax)]
-expect(twins, "Накопичену частку малюй на другій осі Y: ax.twinx()")
+expect(twins, "Накопичену частку малюй на другій осі Y")
 ax2 = twins[0]
 cum_lines = [l for l in ax2.get_lines() if len(l.get_ydata()) == len(target)]
 expect(cum_lines, "На другій осі немає лінії накопиченої частки по всіх товарах")
-expect(np.allclose(np.asarray(cum_lines[0].get_ydata(), float), abc["cum_share"].to_numpy(float) * 100, rtol=1e-6), "Лінія: накопичена частка у відсотках (cum_share * 100)")
-expect(any(np.allclose(np.asarray(l.get_ydata(), float), 80) for l in ax2.get_lines() if len(l.get_ydata()) == 2), "Додай горизонтальну лінію на 80 % на другій осі: ax2.axhline(80)")
+expect(np.allclose(np.asarray(cum_lines[0].get_ydata(), float), abc["cum_share"].to_numpy(float) * 100, rtol=1e-6), "Лінія: накопичена частка у відсотках")
+expect(any(np.allclose(np.asarray(l.get_ydata(), float), 80) for l in ax2.get_lines() if len(l.get_ydata()) == 2), "Додай горизонтальну лінію на 80 % на другій осі")
 fig.canvas.draw()
 expect([t.get_text() for t in ax.get_xticklabels()] == list(abc.index), "Підпиши стовпці артикулами в порядку abc")
 expect("грн" in (ax.get_title() + ax.get_ylabel()) and "%" in (ax.get_title() + ax2.get_ylabel()), "Вкажи одиниці: тис. грн для стовпців і % для накопиченої частки")`,
@@ -541,9 +541,9 @@ review = need("review", list)
 ax_share = need("ax_share", (int, float))
 ref_ax = [s for s in abc.index if abc.loc[s, "abc"] == "A" and xyz.loc[s, "xyz"] == "X"]
 ref_cz = [s for s in abc.index if abc.loc[s, "abc"] == "C" and xyz.loc[s, "xyz"] == "Z"]
-expect(sorted(auto_order) == sorted(ref_ax), f"auto_order: усі товари класу AX, їх {len(ref_ax)}")
+expect(sorted(auto_order) == sorted(ref_ax), f"auto_order: усі товари класу AX і лише вони, а зараз їх {len(auto_order)}")
 expect(auto_order == ref_ax, "auto_order: від більшої виручки до меншої")
-expect(sorted(review) == sorted(ref_cz), f"review: усі товари класу CZ, їх {len(ref_cz)}")
+expect(sorted(review) == sorted(ref_cz), f"review: усі товари класу CZ і лише вони, а зараз їх {len(review)}")
 expect(review == ref_cz, "review: від більшої виручки до меншої")
 share = abc.loc[ref_ax, "revenue"].sum() / abc["revenue"].sum() * 100
 expect(approx(ax_share, round(share, 1), tol=1e-9), "ax_share: виручка товарів AX від загальної, у відсотках, 1 знак")`,
@@ -619,8 +619,8 @@ expect(pos.index.is_monotonic_increasing, "Відсортуй pos за дато�
 expect(pd.api.types.is_float_dtype(pos), f"Значення pos мають бути числами з копійками, а зараз {pos.dtype}")
 raw = pd.read_csv(io.StringIO(POS_CSV), sep=";")
 uniq = raw.drop_duplicates()
-expect(len(pos) == len(uniq), f"У pos має бути {len(uniq)} днів, а зараз {len(pos)}")
-expect(not (pos == 0).any(), "Нулі в pos означають збій каси: заміни їх на NaN")
+expect(len(pos) == len(uniq), f"У pos не та кількість днів, зараз {len(pos)}")
+expect(not (pos == 0).any(), "Нулі в pos означають збій каси: це пропуски, а не продажі")
 ref = pd.Series([float(v.replace(" ", "").replace(",", ".")) for v in uniq["виручка"]], index=pd.to_datetime(uniq["день"], format="%d.%m.%Y").to_numpy()).sort_index()
 ref = ref.where(ref != 0)
 expect(pos.index.equals(pd.DatetimeIndex(ref.index)), "Дати в pos не збігаються з вивантаженням: формат день.місяць.рік")
@@ -641,10 +641,10 @@ print("без даних:", len(gaps))
 print(list(gaps.strftime("%Y-%m-%d")))`,
       check: `calendar = need("calendar", pd.DatetimeIndex)
 pos = need("pos", pd.Series)
-expect(len(calendar) == 181 and calendar[0] == pd.Timestamp("2025-01-01") and calendar[-1] == pd.Timestamp("2025-06-30"), "calendar: кожен день з 2025-01-01 до 2025-06-30, це 181 день")
+expect(len(calendar) == 181 and calendar[0] == pd.Timestamp("2025-01-01") and calendar[-1] == pd.Timestamp("2025-06-30"), "calendar: кожен день з 2025-01-01 до 2025-06-30")
 expect(pos.index.equals(calendar), "pos має бути переписаний на calendar: reindex")
 gaps = [d.strftime("%Y-%m-%d") for d in pos.index[pos.isna()]]
-expect(len(gaps) == 9, f"Днів без даних каси має бути 9 (6 пропущених і 3 нулі), а зараз {len(gaps)}")
+expect(len(gaps) == 9, f"Дні без даних каси це пропущені дні й нулі, а зараз їх {len(gaps)}")
 expect("2025-01-06" in OUTPUT and "2025-06-16" in OUTPUT, "Виведи дати без даних у форматі 2025-01-06")`,
     },
     {
@@ -670,7 +670,7 @@ print("разом:", round(daily["total"].sum()))`,
       check: `daily = need("daily", pd.DataFrame)
 for c in ["pos", "web", "total"]:
     expect(c in daily.columns, f"У daily має бути колонка {c}")
-expect(daily.index.equals(calendar), "Індекс daily: calendar, усі 181 день")
+expect(daily.index.equals(calendar), "Індекс daily: усі дні calendar")
 o = json.loads(WEB_JSON)
 per_day = {}
 for x in o:
@@ -703,10 +703,10 @@ w = daily["total"].shift(1).rolling(14, min_periods=10)
 m, s = w.mean(), w.std()
 same = daily["total"].rolling(14, min_periods=10).mean()
 if not np.allclose(daily["mean"].to_numpy(float), m.to_numpy(float), equal_nan=True) and np.allclose(daily["mean"].to_numpy(float), same.to_numpy(float), equal_nan=True):
-    expect(False, "У вікно потрапляє сам день: зсунь ряд на 1 день перед rolling")
+    expect(False, "У вікно потрапляє сам день, а мають бути лише попередні")
 expect(np.allclose(daily["mean"].to_numpy(float), m.to_numpy(float), equal_nan=True), "mean: середнє total за 14 попередніх днів, якщо є хоча б 10 значень")
 expect(np.allclose(daily["std"].to_numpy(float), s.to_numpy(float), equal_nan=True), "std: стандартне відхилення total за ті самі 14 попередніх днів")
-expect(np.allclose(daily["z"].to_numpy(float), ((daily["total"] - m) / s).to_numpy(float), equal_nan=True), "z: (total - mean) / std")`,
+expect(np.allclose(daily["z"].to_numpy(float), ((daily["total"] - m) / s).to_numpy(float), equal_nan=True), "z неправильна: на скільки стандартних відхилень total відходить від mean")`,
     },
     {
       title: 'Позначення аномалій',
@@ -726,7 +726,7 @@ ref = daily["z"].abs() > 3
 expect((daily["anomaly"] == ref).all(), "anomaly: True, якщо модуль z більший за 3")
 for c in ["total", "mean", "z", "effect", "kind"]:
     expect(c in anomalies.columns, f"У anomalies має бути колонка {c}")
-expect(list(anomalies.index) == list(daily.index[ref]), f"anomalies: усі {int(ref.sum())} аномальних днів у порядку дат")
+expect(list(anomalies.index) == list(daily.index[ref]), f"anomalies: усі аномальні дні в порядку дат, а зараз їх {len(anomalies)}")
 expect(np.allclose(anomalies["effect"].to_numpy(float), (daily.loc[ref, "total"] - daily.loc[ref, "mean"]).to_numpy(float)), "effect: total - mean")
 kinds = np.where(daily.loc[ref, "z"] > 0, "сплеск", "провал")
 expect(list(anomalies["kind"]) == list(kinds), "kind: сплеск для z більше 0, провал для z менше 0")`,
@@ -825,7 +825,7 @@ spike_gain = need("spike_gain", (int, float))
 drop_loss = need("drop_loss", (int, float))
 gain_share = need("gain_share", (int, float))
 ref_days = [d.strftime("%Y-%m-%d") for d in daily.index[daily["z"].abs() > 3]]
-expect(anomaly_days == ref_days, f"anomaly_days: {len(ref_days)} дат рядками виду 2025-02-14 у порядку дат")
+expect(anomaly_days == ref_days, f"anomaly_days: дати всіх аномальних днів рядками виду 2025-02-14 у порядку дат, а зараз їх {len(anomaly_days)}")
 eff = daily["total"] - daily["mean"]
 up = daily["z"] > 3
 down = daily["z"] < -3

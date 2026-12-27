@@ -312,7 +312,7 @@ s = np.array([48000, 61000, 55000, 39000, 72000, 50000])
 p = np.array([50000, 55000, 55000, 45000, 60000, 52000])
 want = [x * 0.05 if x >= y else 0.0 for x, y in zip(s.tolist(), p.tolist())]
 expect(bonus.shape == (6,), f"У bonus має бути 6 значень, а зараз форма {bonus.shape}")
-expect(all(approx(a, b) for a, b in zip(bonus.tolist(), want)), f"Очікувались бонуси {want}")`,
+expect(all(approx(a, b) for a, b in zip(bonus.tolist(), want)), f"Бонуси неправильні, зараз {bonus.tolist()}")`,
           hint: 'np.where(умова, значення_якщо_так, значення_якщо_ні); умова тут sales >= plan.',
         },
         {
@@ -329,8 +329,8 @@ print(humidity)`,
 h = need("humidity", np.ndarray)
 raw = [45.2, 101.5, 38.0, -3.1, 77.4, 120.0, 0.0]
 want = [min(max(x, 0.0), 100.0) for x in raw]
-expect(h.shape == (7,), "У humidity має лишитись 7 значень")
-expect(all(approx(a, b) for a, b in zip(h.tolist(), want)), f"Очікувались значення {want}")`,
+expect(h.shape == (7,), f"Значення не видаляй: має лишитись 7, а зараз {h.size}")
+expect(all(approx(a, b) for a, b in zip(h.tolist(), want)), "Значення поза 0-100 мають стати межею, решта лишитись як є")`,
           hint: 'np.clip(масив, нижня_межа, верхня_межа) повертає новий масив; присвой його назад.',
         },
         {
@@ -541,7 +541,7 @@ expect(share.shape == (3, 3), f"share має бути форми (3, 3), а за
 for i, row in enumerate(rows):
     for j, v in enumerate(row):
         want = round(v / sum(row), 3)
-        expect(approx(share[i, j], want, tol=1e-9), f"У рядку {i} стовпці {j} очікувалось {want}, а зараз {share[i, j]}: ділити треба на суму рядка")`,
+        expect(approx(share[i, j], want, tol=1e-9), f"У рядку {i} стовпці {j} зараз {share[i, j]}, це не те: ділити треба на суму рядка")`,
           hint: 'costs.sum(axis=1, keepdims=True) дає суми рядків у формі (3, 1), на них і ділимо.',
         },
         {
@@ -573,7 +573,7 @@ expect(c.shape == (5, 3), f"centered має бути форми (5, 3), а за�
 for j in range(3):
     col_mean = sum(r[j] for r in rows) / 5
     for i in range(5):
-        expect(approx(c[i, j], rows[i][j] - col_mean), f"Учень {i}, тест {j}: очікувалось {rows[i][j] - col_mean}. Віднімати треба середнє стовпця")`,
+        expect(approx(c[i, j], rows[i][j] - col_mean), f"Учень {i}, тест {j}: зараз {c[i, j]}, це не те. Віднімати треба середнє стовпця")`,
           expected: `[[ -5.    2.6 -12. ]
  [ 13.   -4.4  12. ]
  [-12.    9.6  -6. ]

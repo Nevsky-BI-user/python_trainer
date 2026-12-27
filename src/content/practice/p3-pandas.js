@@ -116,7 +116,7 @@ print(share)`,
           check: `worst = need("worst", pd.DataFrame)
 share = need("share", float)
 expect(list(worst["total"]) == sorted(df["total"])[:3], "worst: три дні з найменшим total, найгірший перший")
-expect(approx(share, round(df["total"].min() / df["total"].mean() * 100, 1)), "share: найменший total поділити на середній і помножити на 100")`,
+expect(approx(share, round(df["total"].min() / df["total"].mean() * 100, 1)), "share неправильна: скільки відсотків від середнього total становить найменший")`,
         },
       ],
     },
@@ -169,7 +169,7 @@ raw = need("raw", pd.DataFrame)
 ref = {"rows": 1043, "duplicates": raw.duplicated().sum(), "cancelled": raw["InvoiceNo"].str.startswith("C").sum(), "zero_price": (raw["UnitPrice"] == 0).sum(), "no_customer": raw["CustomerID"].isna().sum()}
 for k, v in ref.items():
     expect(k in problems, f"У problems немає ключа {k}")
-    expect(problems[k] == v, f"problems['{k}'] має бути {v}, а зараз {problems[k]}")`,
+    expect(problems[k] == v, f"problems['{k}'] неправильне, зараз {problems[k]}")`,
         },
         {
           title: 'Лиши справжні продажі',
@@ -195,7 +195,7 @@ expect(sales["StockCode"].str[0].str.isdigit().all(), "У sales ще є коди
 expect(sales["CustomerID"].isna().any(), "Рядки без клієнта це теж продажі, їх треба лишити")
 _r = raw.drop_duplicates()
 _n = (~_r["InvoiceNo"].str.startswith("C") & (_r["UnitPrice"] > 0) & _r["StockCode"].str[0].str.isdigit()).sum()
-expect(len(sales) == _n, f"У sales має бути {_n} рядків, а зараз {len(sales)}")`,
+expect(len(sales) == _n, f"У sales не та кількість рядків, зараз {len(sales)}")`,
         },
         {
           title: 'Виручка до і після',
@@ -249,8 +249,8 @@ print(f"Без клієнта: {unknown_share}% виручки")`,
 Без клієнта: 12.7% виручки`,
           check: `by_client = need("by_client", pd.Series)
 expect(list(by_client) == sorted(by_client, reverse=True), "by_client відсортуй за спаданням")
-expect(approx(need("top_share"), round(by_client.max() / revenue * 100, 1)), "top_share: найбільше значення by_client поділити на revenue і помножити на 100")
-expect(approx(need("unknown_share"), round(sales[sales["CustomerID"].isna()]["amount"].sum() / revenue * 100, 1)), "unknown_share: виручка рядків, де CustomerID порожній, поділити на revenue")`,
+expect(approx(need("top_share"), round(by_client.max() / revenue * 100, 1)), "top_share неправильна: частка найбільшого клієнта в усій виручці, у відсотках")
+expect(approx(need("unknown_share"), round(sales[sales["CustomerID"].isna()]["amount"].sum() / revenue * 100, 1)), "unknown_share неправильна: частка виручки без CustomerID, у відсотках")`,
         },
       ],
     },
@@ -342,7 +342,7 @@ expect(set(gp.index) == set(exp), f"Рядки grade_pivot: назви відд�
 for dept, (j, m, s, g) in exp.items():
     row = gp.loc[dept]
     expect(approx(row["Junior"], j) and approx(row["Middle"], m) and approx(row["Senior"], s), f"{dept}: медіани грейдів неправильні. Чи медіана, а не середнє?")
-    expect(approx(row["gap"], g), f"{dept}: gap має бути {g}, а зараз {row['gap']}")
+    expect(approx(row["gap"], g), f"{dept}: gap неправильний, зараз {row['gap']}")
 expect(list(gp.index) == list(exp), "Відсортуй grade_pivot за gap від більшого до меншого")
 expect(OUTPUT.strip() != "", "Виведи grade_pivot")`,
         },
@@ -417,7 +417,7 @@ print(f"Найдорожче: {raise_by_dept.index[0]}, {int(raise_by_dept.iloc[
 for col in ["grade_med", "raise"]:
     expect(col in staff.columns, f"У staff немає колонки {col}")
 expect((staff["raise"] >= 0).all(), "raise не буває від'ємним: тим, хто вже на медіані чи вище, підвищення 0")
-expect(approx(staff["raise"].sum(), 52000), f"Сума raise має бути 52000, а зараз {staff['raise'].sum()}")
+expect(approx(staff["raise"].sum(), 52000), f"Сума raise неправильна, зараз {staff['raise'].sum()}")
 rb = need("raise_by_dept", pd.Series)
 exp = {"Фінанси": 25500, "Продажі": 15500, "Аналітика": 7500, "Логістика": 3500}
 expect(set(rb.index) == set(exp) and all(approx(rb[k], v) for k, v in exp.items()), f"Суми підвищень за відділами неправильні: {rb.to_dict()}")
@@ -527,7 +527,7 @@ exp = {"Ланка": (12, 50.0, 1.3), "Обрій": (12, 41.7, 3.2), "Сокіл
 expect(set(cs.index) == set(exp), f"Індекс carrier_stats: перевізники, а зараз {list(cs.index)}")
 for c, (n, share, avg) in exp.items():
     row = cs.loc[c]
-    expect(approx(row["deliveries"], n), f"{c}: доставок має бути {n}, а зараз {row['deliveries']}")
+    expect(approx(row["deliveries"], n), f"{c}: кількість доставок неправильна, зараз {row['deliveries']}")
     expect(approx(row["late_share"], share), f"{c}: late_share має бути у відсотках з 1 знаком, а зараз {row['late_share']}")
     expect(approx(row["avg_late_delay"], avg), f"{c}: avg_late_delay рахується лише серед запізнених доставок, 1 знак. Зараз {row['avg_late_delay']}")
 expect(list(cs.index) == list(exp), "Відсортуй carrier_stats за late_share від більшої до меншої")
@@ -588,8 +588,8 @@ for col in ["penalty_q1", "penalty_march"]:
 exp = {"Сокіл": (3000, 2700), "Ланка": (600, 300), "Обрій": (3300, 0)}
 expect(set(s.index) == set(exp), f"Індекс summary: перевізники, а зараз {list(s.index)}")
 for c, (q1, mar) in exp.items():
-    expect(approx(s.loc[c, "penalty_q1"], q1), f"{c}: штрафи за квартал мають бути {q1}, а зараз {s.loc[c, 'penalty_q1']}")
-    expect(approx(s.loc[c, "penalty_march"], mar), f"{c}: штрафи за березень мають бути {mar}, а зараз {s.loc[c, 'penalty_march']}")
+    expect(approx(s.loc[c, "penalty_q1"], q1), f"{c}: штрафи за квартал неправильні, зараз {s.loc[c, 'penalty_q1']}")
+    expect(approx(s.loc[c, "penalty_march"], mar), f"{c}: штрафи за березень неправильні, зараз {s.loc[c, 'penalty_march']}")
 expect(list(s.index) == list(exp), "Відсортуй summary за penalty_march від більшого до меншого")
 expect("Найбільший ризик на квітень: Сокіл" in OUTPUT, "Не знайдено рядок «Найбільший ризик на квітень: Перевізник» з перевізником, у якого найбільші березневі штрафи")`,
         },
@@ -671,14 +671,14 @@ print(df["amount"].sum())`,
           check: `orders = need("orders", pd.DataFrame)
 clients = need("clients", pd.DataFrame)
 df = need("df", pd.DataFrame)
-expect(len(orders) == 32, f"У orders має бути 32 замовлення, а зараз {len(orders)}")
-expect(len(clients) == 12, f"У clients має бути 12 клієнтів, а зараз {len(clients)}")
+expect(len(orders) == 32, f"У orders мають бути всі замовлення з ORDERS_RAW, а зараз {len(orders)}")
+expect(len(clients) == 12, f"У clients мають бути всі клієнти з CLIENTS_RAW, а зараз {len(clients)}")
 for col in ["order_id", "amount", "name", "city", "region"]:
     expect(col in df.columns, f"У df немає колонки {col}")
-expect(len(df) == 32, f"У df має бути 32 рядки, по одному на замовлення, а зараз {len(df)}")
+expect(len(df) == 32, f"У df має бути по одному рядку на замовлення, а зараз рядків {len(df)}")
 expect(set(df["order_id"]) == set(orders["order_id"]) and df["order_id"].is_unique, "Кожне замовлення з orders має бути в df рівно один раз")
 expect(df["region"].notna().all(), "Не в усіх замовлень підтягнувся регіон клієнта")
-expect(int(df["amount"].sum()) == 72280, f"Сума amount у df має бути 72280, а зараз {df['amount'].sum()}")
+expect(int(df["amount"].sum()) == 72280, f"Сума amount у df неправильна, зараз {df['amount'].sum()}")
 expect(OUTPUT.split()[:2] == ["32", "72280"], "Виведи двома рядками кількість рядків df і загальну виручку")`,
         },
         {
@@ -725,10 +725,10 @@ exp = {"Схід": (8, 3, 26370, 3296), "Захід": (7, 3, 16950, 2421), "Це
 expect(list(rs.index) == list(exp), f"Рядки region_stats мають іти за avg_check від більшого до меншого, а зараз порядок {list(rs.index)}")
 for reg, (o, c, r, a) in exp.items():
     row = rs.loc[reg]
-    expect(approx(row["orders"], o), f"{reg}: замовлень має бути {o}, а зараз {row['orders']}")
-    expect(approx(row["clients"], c), f"{reg}: різних клієнтів має бути {c}, а зараз {row['clients']}. Рахуєш рядки чи унікальних клієнтів?")
-    expect(approx(row["revenue"], r), f"{reg}: виручка має бути {r}, а зараз {row['revenue']}")
-    expect(approx(row["avg_check"], a), f"{reg}: середній чек має бути {a}, а зараз {row['avg_check']}")
+    expect(approx(row["orders"], o), f"{reg}: кількість замовлень неправильна, зараз {row['orders']}")
+    expect(approx(row["clients"], c), f"{reg}: кількість різних клієнтів неправильна, зараз {row['clients']}. Рахуєш рядки чи унікальних клієнтів?")
+    expect(approx(row["revenue"], r), f"{reg}: виручка неправильна, зараз {row['revenue']}")
+    expect(approx(row["avg_check"], a), f"{reg}: середній чек неправильний, зараз {row['avg_check']}")
 expect(OUTPUT.strip() != "", "Виведи region_stats")`,
         },
         {
@@ -817,10 +817,10 @@ date
 2021-01-03    28.2746
 Name: rate, dtype: float64`,
           check: `rate = need("rate", pd.Series)
-expect(isinstance(rate.index, pd.DatetimeIndex), "Підписи rate мають бути датами: перетвори date через pd.to_datetime")
+expect(isinstance(rate.index, pd.DatetimeIndex), "Підписи rate мають бути датами, а не текстом")
 expect(rate.index.is_monotonic_increasing, "Дати в rate мають іти за зростанням")
 expect(len(rate) == 1826, "У rate мають бути всі 1826 днів")
-expect(approx(rate["2022-02-23"], 28.9877), "Курс на 23 лютого 2022 року має бути 28.9877: перевір формат дати")`,
+expect(approx(rate["2022-02-23"], 28.9877), "Курс на 23 лютого 2022 року не той: перевір формат дати")`,
         },
         {
           title: 'Щоденні зміни',
@@ -842,7 +842,7 @@ print(f"Без змін: {still:.1f}% днів")`,
 Без змін: 52.4% днів`,
           check: `change = need("change", pd.Series)
 expect(len(change.dropna()) == len(rate) - 1, "change: зміна до попереднього дня, без першого порожнього значення")
-expect(approx(change.max(), (rate.pct_change() * 100).max()), "change має бути у відсотках: pct_change() помножити на 100")
+expect(approx(change.max(), (rate.pct_change() * 100).max()), "change неправильна: потрібна зміна до попереднього дня, у відсотках")
 expect(need("jump_day") == rate.pct_change().idxmax(), "jump_day: день, де change найбільша")
 expect(approx(need("jump"), change.max()), "jump: найбільше значення change")
 expect(approx(need("still"), (rate.pct_change().dropna() == 0).mean() * 100), "still: частка днів, де зміна дорівнює нулю, у відсотках")`,
@@ -893,7 +893,7 @@ print(f"2025 рік: +{last_year.max():.1f}%")`,
 month_change = need("month_change", pd.Series)
 last_year = need("last_year", pd.Series)
 expect(len(month_change) == len(_m), "month_change: зміна за 30 днів без порожніх значень")
-expect(approx(month_change.max(), _m.max()), "month_change: курс поділити на курс 30 днів тому, відняти 1, помножити на 100")
+expect(approx(month_change.max(), _m.max()), "month_change неправильна: на скільки відсотків курс змінився за 30 днів")
 expect(len(last_year) == 365 and (last_year.index.year == 2025).all(), "last_year: лише дати 2025 року")`,
         },
       ],
@@ -979,7 +979,7 @@ Name: 2024, dtype: float64`,
           check: `prices = need("prices", pd.DataFrame)
 expect(prices.shape == (20, 6), "prices: 20 років у рядках і 6 країн у колонках")
 _p = (1 + long.pivot(index="year", columns="country", values="rate") / 100).cumprod()
-expect(all(approx(prices.loc[2024, c], _p.loc[2024, c]) for c in _p.columns), "prices: перемнож множники 1 + інфляція / 100 з 2005 року")`,
+expect(all(approx(prices.loc[2024, c], _p.loc[2024, c]) for c in _p.columns), "prices неправильні: у скільки разів ціни вищі, ніж 2004 року")`,
         },
         {
           title: 'Графік для статті',
@@ -1007,7 +1007,7 @@ plt.show()`,
 expect(len(figs) == 1, "Має бути один графік")
 ax = figs[0].axes[0]
 expect(len(ax.lines) == 6, f"На графіку має бути 6 ліній, а зараз {len(ax.lines)}")
-expect({t.get_text() for t in ax.texts} >= set(prices.columns), "Підпиши кожну країну біля її лінії через ax.text")
+expect({t.get_text() for t in ax.texts} >= set(prices.columns), "Підпиши кожну країну біля її лінії")
 ua = max(ax.lines, key=lambda l: l.get_linewidth())
 expect(approx(ua.get_ydata()[-1], prices.loc[2024, "Україна"]), "Найтовщою має бути лінія України")
 expect(all(l.get_linewidth() < ua.get_linewidth() for l in ax.lines if l is not ua), "Виділи лише Україну, решту ліній зроби тоншими")

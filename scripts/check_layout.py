@@ -426,7 +426,7 @@ def node_content():
         "const { modules, levels } = await loadContent();"
         "console.log(JSON.stringify({"
         "modules: modules.map((m) => ({ id: m.id, title: m.title, lessons: m.lessons.map((l) => ({ id: l.id, title: l.title,"
-        " exercises: l.exercises.length, visuals: Object.keys(l.visuals || {}).length, hints: l.exercises.filter((e) => e.hint).length, examples: (l.examples || []).length,"
+        " exercises: l.exercises.length, expected: l.exercises.map((e) => e.expected ?? null), visuals: Object.keys(l.visuals || {}).length, hints: l.exercises.filter((e) => e.hint).length, examples: (l.examples || []).length,"
         " practice: levels.flatMap((v) => v.tasks).filter((t) => t.after === l.id).length, images: (l.examples || []).some((e) => e.images), firstImage: (l.examples || []).findIndex((e) => e.images) })) })),"
         "levels: levels.map((v) => ({ id: v.id, level: v.level, title: v.title, tasks: v.tasks.map((t) => ({ id: t.id, title: t.title,"
         " steps: t.steps.length, setup: Boolean(t.setup), source: Boolean(t.source) })) })),"
@@ -1763,6 +1763,19 @@ def set_code(page, card, code):
     page.keyboard.insert_text(code)
 
 
+def no_answer(card, expected, mine):
+    """Після невдалої перевірки видно лише вивід учня: ні правильного виводу, ні розв'язку."""
+    shown = card.locator('.result').inner_text()
+    lines = [line.strip() for line in (expected or '').splitlines() if line.strip() and line.strip() not in mine]
+    return [
+        ('правильний вивід у результаті', [line for line in lines if line in shown], []),
+        ("розв'язок сховано", card.locator('.reveal.solution').is_visible(), False),
+        ("кнопка «Розв'язок» відпущена", card.get_by_role('button', name="Розв'язок").get_attribute('aria-expanded'), 'false'),
+        ('блоків виводу', card.locator('.result .out-block').count(), 1),
+        ('неправильний рядок позначено', card.locator('.out-line.wrong').all_inner_texts(), [f'1{mine[0]}']),
+    ]
+
+
 def check_python(rep, browser, base, data, lesson, task, image_lesson, errors):
     w = 1440
     ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
@@ -1787,7 +1800,9 @@ def check_python(rep, browser, base, data, lesson, task, image_lesson, errors):
         )
         if lesson['exercises'] > 1:
             c2 = cards.nth(1)
-            set_code(page, c2, 'print("не те")')
+            mine = ['не те', 'і це не те']
+            set_code(page, c2, '\n'.join(f'print("{line}")' for line in mine))
+            c2.get_by_role('button', name="Розв'язок").click()
             c2.get_by_role('button', name='Перевірити').click()
             c2.locator('.verdict').wait_for(timeout=PY_TIMEOUT)
             rep.expect(
@@ -1797,19 +1812,25 @@ def check_python(rep, browser, base, data, lesson, task, image_lesson, errors):
                     ('номери вправ у шапці не змінились', exercise_progress(page), (1, lesson['exercises'])),
                 ],
             )
-            if c2.locator('.diff').count():
-                page.evaluate("document.querySelectorAll('.card.exercise')[1].dataset.probe = 'c2'")
-                rep.add(f'{w} Python: колонки порівняння виводу', probe(page, 'row', '[data-probe=c2] .diff', '.diff-col', ['top', 'height', 'width']))
-                rep.add(f'{w} Python: результат у колонці картки', probe(page, 'edges', '[data-probe=c2] .result', 'both'))
-                rep.add(f'{w} Python: порівняння без зайвої прокрутки', probe(page, 'needless', '[data-probe=c2] .result *'))
-                style = page.add_style_tag(content='.diff-lines { margin: 0 } .diff-line { width: auto; min-width: 0; margin: 0 -6px }')
-                fired = bool(probe(page, 'needless', '[data-probe=c2] .result *')['problems'])
-                rep.expect(f'{w} канарка: зайва прокрутка в порівнянні', [('перевірка помітила дефект', fired, True)])
-                style.evaluate('(el) => el.remove()')
-                page.set_viewport_size({'width': 390, 'height': 844})
-                page.wait_for_timeout(150)
-                rep.add('390 Python: порівняння без зайвої прокрутки', merged(probe(page, 'needless', '[data-probe=c2] .result *'), probe(page, 'overflow')))
-                page.set_viewport_size({'width': w, 'height': 900})
+            expected = lesson['expected'][1]
+            rep.expect(f'{w} Python: невдала перевірка не показує відповіді', no_answer(c2, expected, mine))
+            if expected:
+                c2.locator('.result').evaluate('(el, text) => el.append(Object.assign(document.createElement("pre"), { textContent: text }))', expected)
+                fired = no_answer(c2, expected, mine)[0][1] != []
+                rep.expect(f'{w} канарка: правильний вивід на екрані', [('перевірка помітила дефект', fired, True)])
+                c2.locator('.result > pre').evaluate('(el) => el.remove()')
+            page.evaluate("document.querySelectorAll('.card.exercise')[1].dataset.probe = 'c2'")
+            rep.add(f'{w} Python: результат у колонці картки', probe(page, 'edges', '[data-probe=c2] .result', 'both'))
+            rep.add(f'{w} Python: вивід з номерами рядків без зайвої прокрутки', probe(page, 'needless', '[data-probe=c2] .result *'))
+            shot(page, f'{w}-python-wrong')
+            style = page.add_style_tag(content='.out-lines { margin: 0 } .out-line { width: auto; min-width: 0; margin: 0 -6px }')
+            fired = bool(probe(page, 'needless', '[data-probe=c2] .result *')['problems'])
+            rep.expect(f'{w} канарка: зайва прокрутка у виводі', [('перевірка помітила дефект', fired, True)])
+            style.evaluate('(el) => el.remove()')
+            page.set_viewport_size({'width': 390, 'height': 844})
+            page.wait_for_timeout(150)
+            rep.add('390 Python: вивід з номерами рядків без зайвої прокрутки', merged(probe(page, 'needless', '[data-probe=c2] .result *'), probe(page, 'overflow')))
+            page.set_viewport_size({'width': w, 'height': 900})
         if lesson['exercises'] > 2:
             c3 = cards.nth(2)
             set_code(page, c3, 'print(1')
