@@ -24,20 +24,28 @@ describe('сервер асистента', () => {
   let app;
   let base;
 
+  const progress = join(dir, 'progress.json');
+
   const events = (...list) => list.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
-  const answer = (texts, stop = 'end_turn') => (res) => {
+  const message = (stop, ...blocks) => (res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.end(
       events(
         { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: MODEL, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } },
-        { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-        ...texts.map((text) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } })),
-        { type: 'content_block_stop', index: 0 },
+        ...blocks.flatMap(([content_block, ...deltas], index) => [
+          { type: 'content_block_start', index, content_block },
+          ...deltas.map((delta) => ({ type: 'content_block_delta', index, delta })),
+          { type: 'content_block_stop', index },
+        ]),
         { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 9 } },
         { type: 'message_stop' },
       ),
     );
   };
+  const textBlock = (...texts) => [{ type: 'text', text: '' }, ...texts.map((text) => ({ type: 'text_delta', text }))];
+  const toolBlock = (id, name, input) => [{ type: 'tool_use', id, name, input: {} }, { type: 'input_json_delta', partial_json: JSON.stringify(input) }];
+  const thinkingBlock = (signature) => [{ type: 'thinking', thinking: '', signature: '' }, { type: 'signature_delta', signature }];
+  const answer = (texts, stop = 'end_turn') => message(stop, textBlock(...texts));
   const fail = (status, type, message, headers = {}) => (res) => {
     res.writeHead(status, { 'content-type': 'application/json', ...headers });
     res.end(JSON.stringify({ type: 'error', error: { type, message } }));
@@ -50,7 +58,7 @@ describe('сервер асистента', () => {
       requests.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(body) });
       reply(res);
     });
-    app = createServer(createHandler({ keyFile, baseURL: await listen(api), maxRetries: 0, log() {} }));
+    app = createServer(createHandler({ keyFile, fileFor: () => progress, baseURL: await listen(api), maxRetries: 0, log() {} }));
     base = await listen(app);
   });
   afterAll(() => {
@@ -104,6 +112,44 @@ describe('сервер асистента', () => {
     await expect(bad({ type: 'document' })).rejects.toThrow('пошкоджено');
     await expect(chat({ ...talk, messages: [{ role: 'user', content: [] }] })).rejects.toThrow('пошкоджено');
     expect(requests).toHaveLength(1);
+  });
+
+  it('прогрес: модель викликає інструмент, отримує готові відсотки і відповідає', async () => {
+    const done = Object.fromEntries(catalog.lessons[0].itemIds.map((id) => [id, true]));
+    writeFileSync(progress, JSON.stringify({ app: 'python-trainer', version: 2, rev: 1, done, code: { 'l1-2/e1': 'моє = 1' }, theme: null, last: '#/lesson/l1-2', savedAt: '2026-12-27T10:00:00Z' }));
+    const replies = [
+      message('tool_use', thinkingBlock('підпис'), textBlock('Дивлюсь.'), toolBlock('t1', 'get_progress', {}), toolBlock('t2', 'get_work', { place: 'l1-2/e1' })),
+      message('tool_use', toolBlock('t3', 'get_work', { place: 'l99-9' })),
+      answer(['Пройдено ', '6 вправ']),
+    ];
+    reply = (res) => replies.shift()(res);
+    expect(await chat({ ...talk, messages: [{ role: 'user', content: 'скільки пройдено?' }] })).toEqual({ text: 'Дивлюсь.\n\nПройдено 6 вправ', stop: 'end_turn' });
+
+    expect(requests).toHaveLength(3);
+    const [first, second, third] = requests.map((r) => r.body);
+    expect(first.tools.map((t) => t.name)).toEqual(['get_progress', 'get_work']);
+    // Спільний початок незмінний: інакше немає кешу, а думки моделі API відхилить.
+    for (const body of [second, third]) expect(body).toMatchObject({ system: first.system, tools: first.tools });
+    const [question, thoughts, results] = second.messages;
+    expect(question).toEqual(first.messages[0]);
+    expect(thoughts.content.map((b) => b.type)).toEqual(['thinking', 'text', 'tool_use', 'tool_use']);
+    expect(thoughts.content[0].signature).toBe('підпис');
+    expect(results.content.map((b) => [b.type, b.tool_use_id, b.is_error])).toEqual([['tool_result', 't1', false], ['tool_result', 't2', false]]);
+    expect(results.content[0].content).toMatch(/Зараховано разом: 6 з \d+ \(\d+(,\d)? %\)/);
+    expect(results.content[1].content).toContain('моє = 1');
+    expect(third.messages.at(-1).content[0]).toMatchObject({ tool_use_id: 't3', is_error: true });
+  });
+
+  it('без тексту перед інструментом відповідь починається одразу', async () => {
+    const replies = [message('tool_use', toolBlock('t', 'get_progress', {})), answer(['17 %'])];
+    reply = (res) => replies.shift()(res);
+    expect((await chat()).text).toBe('17 %');
+  });
+
+  it('безкінечні виклики інструментів зупиняються', async () => {
+    reply = message('tool_use', toolBlock('t', 'get_progress', {}));
+    await expect(chat()).rejects.toThrow('Спитай точніше');
+    expect(requests).toHaveLength(9);
   });
 
   it.each([

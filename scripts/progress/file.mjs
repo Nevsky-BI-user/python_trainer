@@ -11,6 +11,9 @@ export const TRAINER_PORT = 5317;
 
 export const progressFile = (port = TRAINER_PORT) => join(ROOT, '.local', `progress-${port}.json`);
 
+/** Порт, з якого відкрито сторінку, що надіслала запит. */
+export const portOf = (req) => /:(\d+)$/.exec(req.headers.host)?.[1] ?? 80;
+
 /** Через сусідній файл: хто читає саме зараз, бачить старе ціле, а не нове недописане. */
 export function writeProgress(file, data) {
   mkdirSync(dirname(file), { recursive: true });

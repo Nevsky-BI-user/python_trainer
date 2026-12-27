@@ -17,6 +17,17 @@ export function openProgress(content, saved) {
 const idOf = (entry) => (entry.lesson ?? entry.task).id;
 const nameOf = (entry) => `${entry.lesson ? 'урок' : 'задача'} ${entry.number} «${(entry.lesson ?? entry.task).title}» (${idOf(entry)})`;
 
+const nameOfItem = ({ entries }, id) => {
+  const entry = entries.find((e) => e.itemIds.includes(id));
+  return `${nameOf(entry)}, ${entry.lesson ? 'вправа' : 'крок'} ${entry.itemIds.indexOf(id) + 1} (${id})`;
+};
+
+/** «64 з 271 (23,6 %)»: відсоток рахує код, а не модель. */
+export function share({ done, total }) {
+  const percent = ((done / total) * 100).toLocaleString('uk-UA', { maximumFractionDigits: 1 });
+  return `${done} з ${total} (${percent} %)`;
+}
+
 function stateOf(store, id) {
   if (store.isDone(id)) return 'зараховано';
   return store.getCode(id) === undefined ? 'не розпочато' : 'розпочато, ще не зараховано';
@@ -30,27 +41,27 @@ function openPlace({ store, entries }) {
 
 export function overview(progress) {
   const { store, catalog, entries, savedAt } = progress;
-  const totals = catalog.totals(store.isDone);
+  const { exercises, steps } = catalog.totals(store.isDone);
+  const count = (group) => catalog.count(group.flatMap((e) => e.itemIds), store.isDone);
+  const complete = (group) => group.filter((e) => e.itemIds.length && e.itemIds.every(store.isDone)).length;
   const place = openPlace(progress);
   const next = catalog.nextUnsolved(store.isDone);
   const started = entries.flatMap((e) => e.itemIds).filter((id) => !store.isDone(id) && store.getCode(id) !== undefined);
-  const list = (group) =>
-    group.map((e) => {
-      const { done, total } = catalog.count(e.itemIds, store.isDone);
-      return `- ${nameOf(e)}: ${total ? `${done} з ${total}` : 'без вправ'}`;
-    });
+  const list = (title, group) => [
+    '',
+    `${title}: ${share(count(group))}`,
+    ...group.map((e) => `- ${nameOf(e)}: ${e.itemIds.length ? `${count([e]).done} з ${e.itemIds.length}` : 'без вправ'}`),
+  ];
   return [
     `Записано: ${savedAt.toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' })}.`,
-    `Вправи уроків: зараховано ${totals.exercises.done} з ${totals.exercises.total}. Кроки задач практикуму: ${totals.steps.done} з ${totals.steps.total}.`,
+    `Зараховано разом: ${share({ done: exercises.done + steps.done, total: exercises.total + steps.total })}.`,
+    `Вправи уроків: ${share(exercises)}. Кроки задач практикуму: ${share(steps)}.`,
+    `Уроки, де зараховано всі вправи: ${share({ done: complete(catalog.lessons), total: catalog.lessons.length })}. Задачі, де зараховано всі кроки: ${share({ done: complete(catalog.tasks), total: catalog.tasks.length })}.`,
     `Відкрита сторінка: ${place === SANDBOX ? 'пісочниця (sandbox)' : place ? nameOf(place) : 'огляд курсу'}.`,
-    `Перше незараховане на шляху: ${next ? next.anchor : 'немає, усе зараховано'}.`,
-    `Розпочато, ще не зараховано: ${started.join(', ') || 'немає'}.`,
-    '',
-    'Уроки:',
-    ...list(catalog.lessons),
-    '',
-    'Практикум:',
-    ...list(catalog.tasks),
+    `Перше незараховане на шляху: ${next ? nameOfItem(progress, next.anchor) : 'немає, усе зараховано'}.`,
+    `Розпочато, ще не зараховано: ${started.map((id) => nameOfItem(progress, id)).join('; ') || 'немає'}.`,
+    ...catalog.modules.flatMap((m, i) => list(`Модуль ${i + 1} «${m.title}»`, catalog.lessons.filter((e) => e.module === m))),
+    ...catalog.levels.flatMap((l) => list(`Практикум, рівень ${l.level} «${l.title}»`, catalog.tasks.filter((e) => e.level === l))),
   ].join('\n');
 }
 

@@ -3,11 +3,15 @@
 //   POST /api/assistant  { context, messages } → рядки JSON: {text}, наприкінці {stop} або {error, needKey}
 // Ключ у браузер не потрапляє. На GitHub Pages сервера немає, тому й асистента там немає.
 import { guard, json, readJson } from '../lib/local-api.mjs';
+import { portOf, progressFile } from '../progress/file.mjs';
 import { EFFORT, KEY_FILE, MAX_TOKENS, MODEL, SYSTEM, readKey } from './config.mjs';
 
 // Розмова надсилається щоразу вся, разом із зображеннями.
 const BODY_LIMIT = 60_000_000;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
+// Скільки разів поспіль модель може дивитись у прогрес на одне питання.
+const MAX_CALLS = 8;
 
 const NO_KEY = 'Ключа Claude API ще немає. Відкрий PowerShell у теці тренажера і виконай `npm run key`.';
 
@@ -16,7 +20,7 @@ export function assistantPlugin() {
   return { name: 'trainer-assistant', configureServer: mount, configurePreviewServer: mount };
 }
 
-export function createHandler({ keyFile = KEY_FILE, baseURL, maxRetries = 2, log = console.log } = {}) {
+export function createHandler({ keyFile = KEY_FILE, fileFor = progressFile, baseURL, maxRetries = 2, log = console.log } = {}) {
   return async function handle(req, res) {
     const refusal = guard(req);
     if (refusal) return json(res, 403, { error: refusal });
@@ -38,27 +42,51 @@ export function createHandler({ keyFile = KEY_FILE, baseURL, maxRetries = 2, log
       return res.end();
     }
 
-    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    const [{ default: Anthropic }, { apiTools, callTool }] = await Promise.all([import('@anthropic-ai/sdk'), import('../progress/tools.mjs')]);
     const client = new Anthropic({ apiKey: key, maxRetries, ...(baseURL ? { baseURL } : {}) });
+    const request = {
+      model: MODEL,
+      max_tokens: MAX_TOKENS,
+      output_config: { effort: EFFORT },
+      // Наступне питання тієї ж розмови читає спільний початок із кешу.
+      cache_control: { type: 'ephemeral' },
+      system: [
+        { type: 'text', text: SYSTEM },
+        { type: 'text', text: `Сторінка\n\n${body.context}` },
+      ],
+      tools: apiTools(),
+    };
+    const messages = [...body.messages];
+    // Учень натиснув «Зупинити» чи закрив вікно: далі токени не витрачаються.
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+    let gap = ''; // текст після погляду в прогрес починається з нового абзацу
     try {
-      const stream = client.messages.stream({
-        model: MODEL,
-        max_tokens: MAX_TOKENS,
-        output_config: { effort: EFFORT },
-        // Наступне питання тієї ж розмови читає спільний початок із кешу.
-        cache_control: { type: 'ephemeral' },
-        system: [
-          { type: 'text', text: SYSTEM },
-          { type: 'text', text: `Сторінка\n\n${body.context}` },
-        ],
-        messages: body.messages,
-      });
-      // Учень натиснув «Зупинити» чи закрив вікно: далі токени не витрачаються.
-      res.on('close', () => stream.abort());
-      stream.on('text', (text) => send({ text }));
-      const message = await stream.finalMessage();
-      send({ stop: message.stop_reason });
-      log(usageLine(message.usage));
+      for (let calls = 0; ; calls++) {
+        const stream = client.messages.stream({ ...request, messages }, { signal: gone.signal });
+        stream.on('text', (text) => {
+          send({ text: gap + text });
+          gap = '';
+        });
+        const message = await stream.finalMessage();
+        if (message.content.some((block) => block.type === 'text')) gap = '\n\n';
+        log(usageLine(message.usage));
+        if (message.stop_reason !== 'tool_use') {
+          send({ stop: message.stop_reason });
+          break;
+        }
+        if (calls === MAX_CALLS) throw new Error('забагато разів дивився в прогрес. Спитай точніше.');
+        const results = await Promise.all(
+          message.content
+            .filter((block) => block.type === 'tool_use')
+            .map(async ({ id, name, input }) => {
+              const { text, isError } = await callTool(name, input, fileFor(portOf(req)));
+              return { type: 'tool_result', tool_use_id: id, content: text, is_error: isError };
+            }),
+        );
+        // Відповідь повертається незміненою: у ній і думки моделі, без них API відхилить запит.
+        messages.push({ role: 'assistant', content: message.content }, { role: 'user', content: results });
+      }
     } catch (err) {
       if (!(err instanceof Anthropic.APIUserAbortError)) send({ error: explain(err, Anthropic) });
     }
