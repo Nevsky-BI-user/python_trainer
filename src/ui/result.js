@@ -1,4 +1,4 @@
-// Панель результату запуску: вердикт, вивід, помилка з поясненням, порівняння, графіки.
+// Панель результату запуску: вердикт, вивід, помилка з поясненням, графіки.
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { explainError } from '../core/errors.js';
@@ -18,10 +18,10 @@ export function renderInfra(target, message) {
 
 /**
  * result: відповідь harness; verdict: результат judge або null (простий запуск);
- * expected: очікуваний вивід вправи (для порівняння при розбіжності);
  * plain: без підпису «Вивід» (у прикладах підпис уже стоїть над блоком).
+ * Після невдалої перевірки правильного виводу немає: лише вивід учня з позначеним рядком.
  */
-export function renderResult(target, { result, verdict = null, expected = null, plain = false }) {
+export function renderResult(target, { result, verdict = null, plain = false }) {
   const parts = [];
 
   if (verdict) {
@@ -37,11 +37,8 @@ export function renderResult(target, { result, verdict = null, expected = null, 
   }
 
   const hasImages = Boolean(result.images && result.images.length);
-  const showDiff = verdict && verdict.mismatch && expected !== null && expected !== undefined;
-  if (showDiff) {
-    parts.push(diffBlock(result.stdout, expected, verdict.line));
-  } else if (result.stdout || (!result.error && !(plain && hasImages))) {
-    parts.push(outputBlock(result.stdout, result.truncated, plain));
+  if (result.stdout || (!result.error && !(plain && hasImages))) {
+    parts.push(outputBlock(result.stdout, { truncated: result.truncated, plain, wrong: verdict?.mismatch ? verdict.line : null }));
   }
 
   if (result.stderr && result.stderr.trim()) {
@@ -55,9 +52,11 @@ export function renderResult(target, { result, verdict = null, expected = null, 
   target.replaceChildren(...parts);
 }
 
-function outputBlock(stdout, truncated, plain) {
+/** wrong: номер першого неправильного рядка; з ним вивід іде з номерами рядків. */
+function outputBlock(stdout, { truncated, plain, wrong }) {
   const text = normalizeOutput(stdout);
-  const body = text ? h('pre', { class: 'out' }, text) : h('pre', { class: 'out empty' }, 'Порожньо');
+  let body = h('pre', { class: 'out empty' }, 'Порожньо');
+  if (text) body = wrong ? h('pre', { class: 'out out-lines' }, markedLines(text, wrong)) : h('pre', { class: 'out' }, text);
   if (plain) return h('div', { class: 'out-plain' }, body, truncated ? h('span', { class: 'out-note' }, 'обрізано') : null);
   return h(
     'div',
@@ -78,23 +77,10 @@ function errorBlock(result) {
   );
 }
 
-function diffBlock(actual, expected, line) {
-  const column = (label, text) => {
-    const lines = normalizeOutput(text).split('\n');
-    return h(
-      'div',
-      { class: 'diff-col' },
-      h('div', { class: 'out-label' }, label),
-      h(
-        'pre',
-        { class: 'out diff-lines' },
-        lines.map((content, i) =>
-          h('span', { class: `diff-line${i + 1 === line ? ' mismatch' : ''}` }, h('span', { class: 'ln' }, String(i + 1)), content || ' '),
-        ),
-      ),
-    );
-  };
-  return h('div', { class: 'diff' }, column('Твій вивід', actual), column('Очікувалось', expected));
+function markedLines(text, wrong) {
+  return text
+    .split('\n')
+    .map((content, i) => h('span', { class: `out-line${i + 1 === wrong ? ' wrong' : ''}` }, h('span', { class: 'ln' }, String(i + 1)), content || ' '));
 }
 
 function figuresBlock(images) {

@@ -189,7 +189,7 @@ print(len(clean))`,
 clean = need("clean", pd.DataFrame)
 want = ["Оксана", "Віктор", "Петро", "Ярина", "Остап"]
 expect(clean["amount"].isna().sum() == 0, "У clean не має лишитися пропусків в amount")
-expect(clean["client"].tolist() == want, f"Мають лишитися клієнти {want}, а зараз {clean['client'].tolist()}. Пропуски в phone не причина видаляти рядок")`,
+expect(clean["client"].tolist() == want, f"Не ті клієнти: {clean['client'].tolist()}. Пропуски в phone не причина видаляти рядок")`,
           hint: `dropna має параметр subset: список колонок, у яких шукати пропуски.`,
         },
         {
@@ -215,8 +215,8 @@ df = need("df", pd.DataFrame)
 known = sorted([2, 3, 14, 2, 4])
 med = known[len(known) // 2]
 want = [2, med, 3, 14, med, 2, 4]
-expect(df["delivery_days"].isna().sum() == 0, "У delivery_days лишились пропуски: присвой результат fillna назад у колонку")
-expect(all(approx(a, b) for a, b in zip(df["delivery_days"].tolist(), want)), f"Очікувались значення {want}: пропуски мають стати медіаною {med}")`,
+expect(df["delivery_days"].isna().sum() == 0, "У delivery_days лишились пропуски: перевір, чи зміни збереглись у df")
+expect(all(approx(a, b) for a, b in zip(df["delivery_days"].tolist(), want)), "Пропуски мають стати медіаною відомих значень, решта лишитись як є")`,
           expected: `[2.0, 3.0, 3.0, 14.0, 3.0, 2.0, 4.0]`,
           hint: `df["x"] = df["x"].fillna(df["x"].median()). У pandas 3 inplace=True на колонці не спрацює.`,
         },
@@ -240,7 +240,7 @@ print(df["payment"].value_counts())`,
 df = need("df", pd.DataFrame)
 expect(df["payment"].isna().sum() == 0, "У payment лишились пропуски")
 want = ["картка", "готівка", "картка", "картка", "картка", "картка", "переказ", "готівка"]
-expect(df["payment"].tolist() == want, f"Очікувалось {want}: пропуски мають стати найчастішим значенням")`,
+expect(df["payment"].tolist() == want, "Пропуски мають стати найчастішим значенням, решта лишитись як є")`,
           expected: `payment
 картка     5
 готівка    2
@@ -277,7 +277,7 @@ acc = (249.0 + 399.0) / 2
 pc = (32999.0 + 28499.0) / 2
 want = [1899.0, 249.0, 32999.0, acc, acc, 28499.0, 399.0, pc]
 got = df["price"].tolist()
-expect(all(approx(a, b) for a, b in zip(got, want)), f"Очікувались ціни {want}, а зараз {got}: медіану треба брати в межах категорії")`,
+expect(all(approx(a, b) for a, b in zip(got, want)), f"Ціни неправильні, зараз {got}: медіану треба брати в межах категорії")`,
           expected: `        item   category    price
 0  навушники      аудіо   1899.0
 1     кабель  аксесуари    249.0
@@ -317,8 +317,8 @@ expect(df["device"].tolist() == ["A"] * 4 + ["B"] * 4, "Рядки мають б
 expect(df["time"].tolist() == ["08:00", "09:00", "10:00", "11:00"] * 2, "Заміри кожного датчика мають іти за часом")
 want = [21.4, 21.4, 22.1, 22.1, None, 19.8, 19.8, 20.5]
 got = df["temp"].tolist()
-expect(math.isnan(got[4]), "Перший замір датчика B мав лишитися порожнім, бо перед ним нічого немає: заповнюй кожен датчик окремо, через groupby")
-expect(all(approx(a, b) for a, b in zip(got, want) if b is not None), f"Очікувались температури {want}, а зараз {got}")`,
+expect(math.isnan(got[4]), "Перший замір датчика B мав лишитися порожнім, бо перед ним нічого немає: заповнюй кожен датчик окремо")
+expect(all(approx(a, b) for a, b in zip(got, want) if b is not None), f"Температури неправильні, зараз {got}")`,
           expected: `  device   time  temp
 0      A  08:00  21.4
 1      A  09:00  21.4
@@ -464,7 +464,7 @@ print(df["weight"].isna().sum())`,
           check: `import pandas as pd
 df = need("df", pd.DataFrame)
 expect(pd.api.types.is_numeric_dtype(df["weight"]), f"Колонка weight має бути числовою, а зараз {df['weight'].dtype}")
-expect(int(df["weight"].isna().sum()) == 3, "Нерозпізнаними мають стати 3 значення: два «н/д» і порожній рядок")
+expect(int(df["weight"].isna().sum()) == 3, f"Пропусками мають стати лише «н/д» і порожні рядки, а зараз їх {int(df['weight'].isna().sum())}")
 expect(approx(df["weight"].sum(), 1.2 + 0.75 + 3.4 + 12), "Сума розпізнаних ваг не збігається з даними")`,
           expected: `3`,
           hint: `pd.to_numeric(..., errors="coerce"), потім isna().sum().`,
@@ -489,7 +489,7 @@ print(df["price"].mean())`,
 df = need("df", pd.DataFrame)
 expect(pd.api.types.is_float_dtype(df["price"]), f"Колонка price має бути float, а зараз {df['price'].dtype}")
 want = [2450.0, 899.0, 12300.0, 4150.0]
-expect(all(approx(a, b) for a, b in zip(df["price"].tolist(), want)), f"Очікувались ціни {want}")`,
+expect(all(approx(a, b) for a, b in zip(df["price"].tolist(), want)), f"Ціни прочитані неправильно, зараз {df['price'].tolist()}")`,
           expected: `4949.75`,
           hint: `Прибери "грн" і пробіли через .str.replace, потім astype(float).`,
         },
@@ -516,7 +516,7 @@ df = need("df", pd.DataFrame)
 expect(pd.api.types.is_float_dtype(df["amount"]), f"Колонка amount має бути float, а зараз {df['amount'].dtype}")
 want = [1299.50, 350.00, 12040.75, 89.90, 2500.00]
 got = df["amount"].tolist()
-expect(all(approx(a, b) for a, b in zip(got, want)), f"Очікувались суми {want}, а зараз {got}")`,
+expect(all(approx(a, b) for a, b in zip(got, want)), f"Суми неправильні, зараз {got}")`,
           expected: `16280.15`,
           hint: `Шаблон r"[^\\d,]" прибирає все, крім цифр і коми, разом із \\xa0. Потім кома на крапку.`,
         },
@@ -540,7 +540,7 @@ print(df["paid"].sum())`,
 df = need("df", pd.DataFrame)
 expect(pd.api.types.is_bool_dtype(df["paid"]), f"Колонка paid має бути типу bool, а зараз {df['paid'].dtype}")
 want = [True, False, True, False, True, False, True]
-expect(df["paid"].tolist() == want, f"Очікувалось {want}, а зараз {df['paid'].tolist()}")`,
+expect(df["paid"].tolist() == want, f"Значення paid неправильні, зараз {df['paid'].tolist()}")`,
           expected: `4`,
           hint: `strip і lower прибирають зайві пробіли й великі літери; потім map зі словником {"так": True, "ні": False}.`,
         },
@@ -573,7 +573,7 @@ for g, w in zip(got, want):
     if w is None:
         expect(math.isnan(g), "«н/д» і «уточнити» мають стати пропусками")
     else:
-        expect(approx(g, w), f"Очікувались суми {want}, а зараз {got}")`,
+        expect(approx(g, w), f"Суми неправильні, зараз {got}")`,
           expected: `6376.25
 2`,
           hint: `Залиш лише цифри, кому й крапку (r"[^\\d,.]"), кому заміни на крапку, далі pd.to_numeric(..., errors="coerce"): порожній рядок стане пропуском.`,
@@ -754,9 +754,9 @@ df["product"] = df["product"].replace({"Капучіно": "Капучино", "
 print(df["product"].value_counts())`,
           check: `import pandas as pd
 df = need("df", pd.DataFrame)
-expect(len(df) == 9, "Рядків має лишитися 9")
+expect(len(df) == 9, f"Рядків не прибирай: було 9, а зараз {len(df)}")
 counts = df["product"].value_counts().to_dict()
-expect(counts == {"Латте": 4, "Капучино": 3, "Американо": 2}, f"Очікувалось Латте 4, Капучино 3, Американо 2, а зараз {counts}")`,
+expect(counts == {"Латте": 4, "Капучино": 3, "Американо": 2}, f"Не всі назви виправлено, зараз {counts}")`,
           expected: `product
 Латте        4
 Капучино     3
@@ -809,7 +809,7 @@ print(orders)`,
           check: `import pandas as pd
 orders = need("orders", pd.DataFrame)
 expect(orders["order_id"].is_unique, "Кожен order_id має лишитися один раз")
-expect(orders["order_id"].tolist() == [31, 32, 33, 34], f"Очікувались замовлення [31, 32, 33, 34] за зростанням, а зараз {orders['order_id'].tolist()}")
+expect(orders["order_id"].tolist() == [31, 32, 33, 34], f"Мають бути всі замовлення без повторів, номери за зростанням, а зараз {orders['order_id'].tolist()}")
 expect(orders["amount"].tolist() == [1520, 790, 300, 2650], f"Для кожного замовлення має лишитися найсвіжіша сума: [1520, 790, 300, 2650], а зараз {orders['amount'].tolist()}. Рядки в log не впорядковані за часом")`,
           expected: `   order_id           updated  amount
 2        31  2026-05-03 14:05    1520
@@ -841,8 +841,8 @@ print(clients)`,
 clients = need("clients", pd.DataFrame)
 want_mail = ["olena.k@mail.ua", "taras@ukr.net", "iryna_v@gmail.com", "bohdan@i.ua"]
 want_reg = ["2026-01-05", "2026-01-09", "2026-02-14", "2026-03-22"]
-expect(len(clients) == 4, f"Унікальних клієнтів 4, а в clients {len(clients)} рядків: спершу почисти пошту, потім шукай повтори")
-expect(clients["email"].tolist() == want_mail, f"Очікувались пошти {want_mail}, а зараз {clients['email'].tolist()}")
+expect(len(clients) == 4, f"Кількість клієнтів неправильна, зараз {len(clients)}: спершу почисти пошту, потім шукай повтори")
+expect(clients["email"].tolist() == want_mail, f"Пошти не ті або не в тому порядку, зараз {clients['email'].tolist()}")
 expect(clients["registered"].tolist() == want_reg, "Для кожної пошти має лишитися перша реєстрація")`,
           expected: `               email  registered
 0    olena.k@mail.ua  2026-01-05
@@ -868,9 +868,9 @@ df["brand"] = df["brand"].str.strip().str.lower().replace({"samsng": "samsung", 
 print(before, df["brand"].nunique())`,
           check: `import pandas as pd
 df = need("df", pd.DataFrame)
-expect(len(df) == 10, "Рядків має лишитися 10")
+expect(len(df) == 10, f"Рядків не прибирай: було 10, а зараз {len(df)}")
 counts = df["brand"].value_counts().to_dict()
-expect(counts == {"samsung": 4, "xiaomi": 3, "apple": 3}, f"Очікувалось samsung 4, xiaomi 3, apple 3, а зараз {counts}")`,
+expect(counts == {"samsung": 4, "xiaomi": 3, "apple": 3}, f"Не всі назви виправлено, зараз {counts}")`,
           expected: `10 3`,
           hint: `nunique() до очищення збережи в змінну, бо після присвоєння в df["brand"] старих значень уже не буде.`,
         },
@@ -1034,7 +1034,7 @@ print(df["date"].isna().sum())`,
 df = need("df", pd.DataFrame)
 expect(pd.api.types.is_datetime64_any_dtype(df["date"]), f"Колонка date має бути датою, а зараз {df['date'].dtype}")
 expect(df["date"].iloc[1] == pd.Timestamp(2026, 2, 13), "13/02/2026 має стати 13 лютого")
-expect(int(df["date"].isna().sum()) == 3, "Нерозпізнаними мають бути 3 значення: «вчора», порожній рядок і 30 лютого")`,
+expect(int(df["date"].isna().sum()) == 3, f"Кількість нерозпізнаних дат неправильна, зараз {int(df['date'].isna().sum())}")`,
           expected: `3`,
           hint: `pd.to_datetime(df["date"], format="mixed", dayfirst=True, errors="coerce"), потім isna().sum().`,
         },
@@ -1080,8 +1080,8 @@ vals = [310, 285, 420, 365, 298, 4100, 342, 377, 15, 330, 401, 356, 389]
 q1, q3 = np.percentile(vals, 25), np.percentile(vals, 75)
 low = need("low")
 high = need("high")
-expect(approx(low, q1 - 1.5 * (q3 - q1)), f"Нижня межа має бути {q1 - 1.5 * (q3 - q1)}, а зараз {low}")
-expect(approx(high, q3 + 1.5 * (q3 - q1)), f"Верхня межа має бути {q3 + 1.5 * (q3 - q1)}, а зараз {high}")`,
+expect(approx(low, q1 - 1.5 * (q3 - q1)), f"Нижня межа low неправильна, зараз {low}")
+expect(approx(high, q3 + 1.5 * (q3 - q1)), f"Верхня межа high неправильна, зараз {high}")`,
           expected: `191.5 507.5`,
           hint: `q1, q3 = amount.quantile([0.25, 0.75]); iqr = q3 - q1; межі q1 - 1.5 * iqr і q3 + 1.5 * iqr.`,
         },
@@ -1111,7 +1111,7 @@ vals = [540, 610, 495, 23000, 580, 525, 7, 660, 515, 590, 18500, 555]
 q1, q3 = np.percentile(vals, 25), np.percentile(vals, 75)
 lo, hi = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
 want = [i + 1 for i, v in enumerate(vals) if lo <= v <= hi]
-expect(clean["check_id"].tolist() == want, f"Мають лишитися чеки {want}, а зараз {clean['check_id'].tolist()}")`,
+expect(clean["check_id"].tolist() == want, f"Лишились не ті чеки: {clean['check_id'].tolist()}")`,
           expected: `9 563.3`,
           hint: `Умова з двох частин: (df["amount"] >= low) & (df["amount"] <= high).`,
         },
@@ -1157,7 +1157,7 @@ clipped = [min(max(v, lo), hi) for v in vals]
 months = [d.month for d in want_dates]
 want = [sum(c for c, m in zip(clipped, months) if m == k) for k in (1, 2, 3)]
 expect(len(monthly) == 3, f"У monthly мають бути 3 місяці, а зараз {len(monthly)}")
-expect(all(approx(a, b) for a, b in zip(monthly.tolist(), want)), f"Очікувались суми за місяцями {want}, а зараз {monthly.tolist()}")`,
+expect(all(approx(a, b) for a, b in zip(monthly.tolist(), want)), f"Суми за місяцями неправильні, зараз {monthly.tolist()}")`,
           expected: `date
 2026-01    2485.00
 2026-02    2623.75

@@ -116,12 +116,14 @@ export function createExercise(ctx, { id, item, badge, title = null, payload, ab
     if (mode === 'check') {
       const verdict = judge(item, res);
       last.verdict = verdict;
-      renderResult(result, { result: res, verdict, expected: item.expected });
+      renderResult(result, { result: res, verdict });
       if (verdict.passed) {
         const first = !done();
         store.markDone(id);
         syncState();
         onPassed?.(first);
+      } else if (!solBox.hidden) {
+        toggle(solBtn, solBox);
       }
     } else {
       renderResult(result, { result: res });

@@ -197,7 +197,7 @@ print(pt.loc["Total", "Total"])`,
           expected: `4710`,
           check: `import pandas as pd
 pt = need("pt", pd.DataFrame)
-expect("Total" in pt.index and "Total" in pt.columns, "У pt має бути рядок і колонка Total: margins=True, margins_name=\\"Total\\"")
+expect("Total" in pt.index and "Total" in pt.columns, "У pt мають бути рядок і колонка підсумків Total")
 expect(approx(pt.loc["Total", "Total"], 1200 + 800 + 950 + 430 + 610 + 720), "Загальний підсумок у pt має дорівнювати сумі всіх amount")`,
           hint: 'margins=True, margins_name="Total", потім pt.loc["Total", "Total"].',
         },

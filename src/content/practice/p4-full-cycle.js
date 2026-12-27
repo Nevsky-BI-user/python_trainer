@@ -58,18 +58,18 @@ print(df.dtypes)`,
           check: `import numpy as np
 raw = pd.read_csv(io.StringIO(RAW), sep=";")
 df = need("df", pd.DataFrame)
-expect(df.shape == raw.shape, f"df має бути розміру {raw.shape}, а зараз {df.shape}: перевір роздільник колонок")
+expect(df.shape == raw.shape, f"df не того розміру, зараз {df.shape}: перевір роздільник колонок")
 expect(list(df.columns) == ["date", "shop", "revenue", "checks"], f"Колонки мають бути date, shop, revenue, checks, а зараз {list(df.columns)}")
 n_rows = need("n_rows", (int, np.integer))
-expect(n_rows == len(raw), f"n_rows має бути {len(raw)}, а зараз {n_rows}")
+expect(n_rows == len(raw), f"n_rows неправильне, зараз {n_rows}")
 n_dups = need("n_dups", (int, np.integer))
 expect(n_dups == int(raw.duplicated().sum()), f"n_dups має бути кількістю повних дублікатів у сирих даних, а зараз {n_dups}")
 n_missing = need("n_missing", pd.Series)
 for col in raw.columns:
     expect(col in n_missing.index, f"У n_missing немає колонки {col}")
-    expect(int(n_missing[col]) == int(raw[col].isna().sum()), f"Пропусків у {col} має бути {int(raw[col].isna().sum())}, а в n_missing {n_missing[col]}")
+    expect(int(n_missing[col]) == int(raw[col].isna().sum()), f"Кількість пропусків у {col} неправильна, у n_missing зараз {n_missing[col]}")
 n_shop_names = need("n_shop_names", (int, np.integer))
-expect(n_shop_names == raw["shop"].nunique(), f"Різних написань точки має бути {raw['shop'].nunique()}, а зараз {n_shop_names}")`,
+expect(n_shop_names == raw["shop"].nunique(), f"Кількість різних написань точки неправильна, зараз {n_shop_names}")`,
         },
         {
           title: 'Назви точок і суми',
@@ -104,7 +104,7 @@ print("Пропусків у revenue:", df["revenue"].isna().sum())`,
           check: `import numpy as np
 df = need("df", pd.DataFrame)
 raw = pd.read_csv(io.StringIO(RAW), sep=";")
-expect(len(df) == len(raw), f"На цьому кроці рядки не прибираємо: має лишитися {len(raw)}, а зараз {len(df)}")
+expect(len(df) == len(raw), f"На цьому кроці рядки не прибираємо: було {len(raw)}, а зараз {len(df)}")
 names = sorted(df["shop"].dropna().unique().tolist())
 expect(names == sorted(["Поділ", "Оболонь", "Позняки"]), f"У shop мають бути рівно Поділ, Оболонь, Позняки, а зараз {names}")
 key = raw["shop"].str.strip().str.lower().str.replace("i", "і").str[:5]
@@ -113,7 +113,7 @@ bad = (df["shop"].reset_index(drop=True) != truth_shop).sum()
 expect(bad == 0, f"{bad} рядків отримали не ту точку: перевір словник замін")
 expect(pd.api.types.is_float_dtype(df["revenue"]), f"revenue має бути float, а зараз {df['revenue'].dtype}")
 truth_rev = raw["revenue"].str.replace("грн", "").str.replace("\\u00a0", "").str.replace(" ", "").str.replace(",", ".").astype(float)
-expect(df["revenue"].isna().sum() == truth_rev.isna().sum(), f"Пропусків у revenue має бути {truth_rev.isna().sum()}, а зараз {df['revenue'].isna().sum()}")
+expect(df["revenue"].isna().sum() == truth_rev.isna().sum(), f"Кількість пропусків у revenue неправильна, зараз {df['revenue'].isna().sum()}")
 diff = (df["revenue"].reset_index(drop=True) - truth_rev).abs().max()
 expect(diff < 0.005, f"Деякі суми прочитані неправильно: найбільша розбіжність {diff:.2f} грн")`,
         },
@@ -134,7 +134,7 @@ print(df.groupby([df["date"].dt.month, "shop"]).size().unstack())`,
           check: `df = need("df", pd.DataFrame)
 raw = pd.read_csv(io.StringIO(RAW), sep=";")
 expect(pd.api.types.is_datetime64_any_dtype(df["date"]), f"date має бути datetime, а зараз {df['date'].dtype}")
-expect(len(df) == len(raw), f"На цьому кроці рядки не прибираємо: має лишитися {len(raw)}, а зараз {len(df)}")
+expect(len(df) == len(raw), f"На цьому кроці рядки не прибираємо: було {len(raw)}, а зараз {len(df)}")
 expect(df["date"].notna().all(), "Частина дат не розпізналась (NaT)")
 parts = raw["date"].str.split(r"[-./]", regex=True)
 iso = raw["date"].str[4] == "-"
@@ -171,13 +171,13 @@ print("Звітів без кількості чеків:", clean["checks"].isna
           check: `import numpy as np
 clean = need("clean", pd.DataFrame)
 n_removed_dups = need("n_removed_dups", (int, np.integer))
-expect(n_removed_dups == 5, f"Після очищення назв, сум і дат повних дублікатів 5, а n_removed_dups = {n_removed_dups}. Рахуй їх до інших відсівів")
+expect(n_removed_dups == 5, f"n_removed_dups неправильне, зараз {n_removed_dups}. Рахуй дублікати до інших відсівів")
 expect(clean["revenue"].notna().all(), "У clean лишились рядки без виручки")
 expect(clean["revenue"].max() <= 100_000, f"У clean лишився викид: {clean['revenue'].max():.2f} грн")
 expect(not clean.duplicated().any(), "У clean лишились повні дублікати")
-expect(clean["checks"].isna().sum() == 3, f"Звіти без кількості чеків мають лишитися як є (їх 3), а в clean таких {clean['checks'].isna().sum()}")
-expect(len(clean) == 51, f"У clean має бути 51 рядок, а зараз {len(clean)}")
-expect(list(clean.index) == list(range(len(clean))), "Індекс clean має йти з нуля без пропусків: reset_index(drop=True)")`,
+expect(clean["checks"].isna().sum() == 3, f"Звіти без кількості чеків мають лишитися як є, а зараз у clean таких {clean['checks'].isna().sum()}")
+expect(len(clean) == 51, f"У clean не та кількість рядків, зараз {len(clean)}")
+expect(list(clean.index) == list(range(len(clean))), "Індекс clean має йти з нуля без пропусків")`,
         },
         {
           title: 'Помісячна структура',
@@ -221,11 +221,11 @@ for name, exp, why in [
     expect(sorted(table.columns) == sorted(exp), f"{name}: колонками мають бути точки, а зараз {list(table.columns)}")
     for shop, vals in exp.items():
         for i, (g, e) in enumerate(zip(table[shop].tolist(), vals)):
-            expect(approx(g, e, 1e-5), f"{name}, {shop}, місяць {i + 1}: очікувалось {e:.2f}, а зараз {g:.2f}. {why}")
+            expect(approx(g, e, 1e-5), f"{name}, {shop}, місяць {i + 1}: зараз {g:.2f}, це не те. {why}")
 growth = need("growth", pd.Series)
 for shop, e in EXP_GROWTH.items():
     expect(shop in growth.index, f"У growth немає точки {shop}")
-    expect(approx(growth[shop], e, 1e-5), f"growth для {shop}: очікувалось {e:.1f}%, а зараз {growth[shop]:.2f}. Порівнюй червень із січнем у відсотках")`,
+    expect(approx(growth[shop], e, 1e-5), f"growth для {shop}: зараз {growth[shop]:.2f}, це не те. Порівнюй червень із січнем у відсотках")`,
         },
         {
           title: 'Графік динаміки',
@@ -254,11 +254,11 @@ expect(len(axes) == 1, f"Має бути одна панель, а зараз {l
 ax = axes[0]
 lines = {l.get_label(): l for l in ax.get_lines()}
 for shop, vals in EXP.items():
-    expect(shop in lines, f"Немає лінії з підписом {shop}: передай label у ax.plot")
+    expect(shop in lines, f"Немає лінії з підписом {shop}")
     y = [float(v) for v in lines[shop].get_ydata()]
     expect(len(y) == 6, f"Лінія {shop} має мати 6 точок, а зараз {len(y)}")
-    expect(all(approx(a, b, 1e-4) for a, b in zip(y, vals)), f"Лінія {shop} не збігається з daily у тисячах гривень: січень {y[0]:.2f} замість {vals[0]:.2f}")
-expect(ax.get_legend() is not None, "Додай легенду: ax.legend()")
+    expect(all(approx(a, b, 1e-4) for a, b in zip(y, vals)), f"Лінія {shop} не збігається з daily у тисячах гривень: січень зараз {y[0]:.2f}")
+expect(ax.get_legend() is not None, "Додай легенду")
 title = ax.get_title()
 expect("тис" in title and "грн" in title, f"У назві графіка вкажи одиниці, тис. грн. Зараз назва: {title!r}")
 expect(ax.get_xlabel().strip() != "" and ax.get_ylabel().strip() != "", "Підпиши обидві осі")`,
@@ -344,15 +344,15 @@ print(df.dtypes)`,
           check: `import numpy as np
 raw = pd.read_csv(io.StringIO(RAW))
 df = need("df", pd.DataFrame)
-expect(df.shape == raw.shape, f"df має бути розміру {raw.shape}, а зараз {df.shape}")
+expect(df.shape == raw.shape, f"df не того розміру, зараз {df.shape}")
 n_dups = need("n_dups", (int, np.integer))
 expect(n_dups == int(raw.duplicated().sum()), f"n_dups має бути кількістю повних дублікатів, а зараз {n_dups}")
 n_missing = need("n_missing", (int, np.integer))
-expect(n_missing == int(raw["consumption"].isna().sum()), f"n_missing має бути {int(raw['consumption'].isna().sum())}, а зараз {n_missing}")
+expect(n_missing == int(raw["consumption"].isna().sum()), f"n_missing неправильне, зараз {n_missing}")
 unit_variants = need("unit_variants", list)
-expect(unit_variants == sorted(raw["unit"].unique()), f"unit_variants має бути відсортованим списком усіх {raw['unit'].nunique()} написань одиниці")
+expect(unit_variants == sorted(raw["unit"].unique()), f"unit_variants має бути відсортованим списком усіх різних написань одиниці")
 n_office_names = need("n_office_names", (int, np.integer))
-expect(n_office_names == raw["office"].nunique(), f"Різних написань офісу {raw['office'].nunique()}, а зараз {n_office_names}")`,
+expect(n_office_names == raw["office"].nunique(), f"Кількість різних написань офісу неправильна, зараз {n_office_names}")`,
         },
         {
           title: 'Офіси і місяці',
@@ -380,7 +380,7 @@ df["month"] = pd.to_datetime(df["date"], format="mixed", dayfirst=True).dt.to_pe
 print(pd.crosstab(df["office"], df["month"].dt.month))`,
           check: `df = need("df", pd.DataFrame)
 raw = pd.read_csv(io.StringIO(RAW))
-expect(len(df) == len(raw), f"Рядки не прибирай: має бути {len(raw)}, а зараз {len(df)}")
+expect(len(df) == len(raw), f"Рядки не прибирай: було {len(raw)}, а зараз {len(df)}")
 names = sorted(df["office"].unique().tolist())
 expect(names == sorted(AREAS), f"В office мають бути рівно {sorted(AREAS)}, а зараз {names}")
 key = raw["office"].str.strip().str.lower().str.replace("kyiv", "київ").str.replace("i", "і").str[:3]
@@ -435,14 +435,14 @@ df = need("df", pd.DataFrame)
 raw = pd.read_csv(io.StringIO(RAW))
 expect("kwh" in df.columns, "Немає колонки kwh")
 expect(pd.api.types.is_float_dtype(df["kwh"]), f"kwh має бути float, а зараз {df['kwh'].dtype}")
-expect(len(df) == len(raw), f"Рядки не прибирай: має бути {len(raw)}, а зараз {len(df)}")
+expect(len(df) == len(raw), f"Рядки не прибирай: було {len(raw)}, а зараз {len(df)}")
 num = raw["consumption"].str.replace("\\u00a0", "").str.replace(" ", "").str.replace(",", ".").astype(float)
 mult = raw["unit"].str.strip().str.lower().str[0].map({"к": 1.0, "м": 1000.0})
 truth = (num * mult).where(num >= 0)
 n_failures = need("n_failures", (int, np.integer))
-expect(n_failures == int((num < 0).sum()), f"Збоїв (від'ємних значень) {int((num < 0).sum())}, а n_failures = {n_failures}")
+expect(n_failures == int((num < 0).sum()), f"n_failures: кількість від'ємних значень, а зараз {n_failures}")
 expect((df["kwh"] < 0).sum() == 0, "У kwh лишились від'ємні значення")
-expect(df["kwh"].isna().sum() == truth.isna().sum(), f"Пропусків у kwh має бути {truth.isna().sum()}: порожні і збої, а зараз {df['kwh'].isna().sum()}")
+expect(df["kwh"].isna().sum() == truth.isna().sum(), f"Пропуски в kwh це порожні значення і збої, а зараз їх {df['kwh'].isna().sum()}")
 got = df["kwh"].reset_index(drop=True)
 small = got[(got < 1000)]
 expect(small.empty, f"Є значення {small.iloc[0] if not small.empty else ''} кВт·год: схоже, мегават-години не переведені")
@@ -473,11 +473,11 @@ print("Рядків у energy:", len(energy))`,
 energy = need("energy", pd.DataFrame)
 expect(sorted(energy.columns) == ["kwh", "month", "office"], f"У energy мають бути колонки office, month, kwh, а зараз {list(energy.columns)}")
 expect(not energy.duplicated(subset=["office", "month"]).any(), "У energy лишились повтори офісу й місяця")
-expect(len(energy) == 60, f"Має бути 60 рядків: 5 офісів на 12 місяців, а зараз {len(energy)}")
-expect(list(energy.index) == list(range(len(energy))), "Індекс energy має йти з нуля: reset_index(drop=True)")
+expect(len(energy) == 60, f"Має бути по одному рядку на офіс і місяць, а зараз рядків {len(energy)}")
+expect(list(energy.index) == list(range(len(energy))), "Індекс energy має йти з нуля без пропусків")
 n_repeats = need("n_repeats", (int, np.integer))
-expect(n_repeats == 4, f"Прибрано має бути 4 рядки, а n_repeats = {n_repeats}")
-expect(energy["kwh"].isna().sum() == 4, f"Пропуски kwh (порожні звіти і збої) мають лишитися: їх 4, а зараз {energy['kwh'].isna().sum()}")`,
+expect(n_repeats == 4, f"n_repeats: скільки рядків прибрано, а зараз {n_repeats}")
+expect(energy["kwh"].isna().sum() == 4, f"Пропуски kwh (порожні звіти і збої) мають лишитися, а зараз їх {energy['kwh'].isna().sum()}")`,
         },
         {
           title: 'Споживання на квадратний метр',
@@ -508,12 +508,12 @@ expect(int(pivot.isna().sum().sum()) == 4, f"У pivot мають лишитис�
 intensity = need("intensity", pd.Series)
 for office, e in EXP.items():
     expect(office in intensity.index, f"У intensity немає офісу {office}")
-    expect(approx(intensity[office], e, 1e-6), f"intensity для {office}: очікувалось {e:.2f}, а зараз {intensity[office]:.2f}. Середнє за відомі місяці поділи на площу")
+    expect(approx(intensity[office], e, 1e-6), f"intensity для {office}: зараз {intensity[office]:.2f}, це не те. Середнє за відомі місяці поділи на площу")
 expect(intensity.is_monotonic_decreasing, "intensity має бути відсортована за спаданням")
 peak = need("peak", pd.Series)
 for office, e in EXP_PEAK.items():
     expect(office in peak.index, f"У peak немає офісу {office}")
-    expect(str(peak[office])[:7] == e, f"peak для {office}: очікувався {e}, а зараз {peak[office]}")`,
+    expect(str(peak[office])[:7] == e, f"peak для {office} неправильний, зараз {peak[office]}")`,
         },
         {
           title: 'Дві панелі',
@@ -653,13 +653,13 @@ print("Значення complaint:", complaint_values)`,
           check: `import numpy as np
 raw = pd.read_csv(io.StringIO(RAW), sep=";")
 df = need("df", pd.DataFrame)
-expect(df.shape == raw.shape, f"df має бути розміру {raw.shape}, а зараз {df.shape}: перевір роздільник колонок")
+expect(df.shape == raw.shape, f"df не того розміру, зараз {df.shape}: перевір роздільник колонок")
 n_full_dups = need("n_full_dups", (int, np.integer))
-expect(n_full_dups == int(raw.duplicated().sum()), f"n_full_dups має бути {int(raw.duplicated().sum())}, а зараз {n_full_dups}")
+expect(n_full_dups == int(raw.duplicated().sum()), f"n_full_dups неправильне, зараз {n_full_dups}")
 n_dup_ids = need("n_dup_ids", (int, np.integer))
 expect(n_dup_ids == int(raw["order_id"].duplicated().sum()), f"n_dup_ids має рахувати повтори лише номера замовлення, а зараз {n_dup_ids}")
 n_not_delivered = need("n_not_delivered", (int, np.integer))
-expect(n_not_delivered == int(raw["delivered_at"].isna().sum()), f"Без часу доставки {int(raw['delivered_at'].isna().sum())} замовлення, а зараз {n_not_delivered}")
+expect(n_not_delivered == int(raw["delivered_at"].isna().sum()), f"Кількість замовлень без часу доставки неправильна, зараз {n_not_delivered}")
 complaint_values = need("complaint_values", list)
 expect(complaint_values == sorted(raw["complaint"].dropna().unique()), "complaint_values має бути відсортованим списком усіх непорожніх написань, з пробілами як є")`,
         },
@@ -691,7 +691,7 @@ df["district"] = district
 print(df["district"].value_counts())`,
           check: `df = need("df", pd.DataFrame)
 raw = pd.read_csv(io.StringIO(RAW), sep=";")
-expect(len(df) == len(raw), f"Рядки не прибирай: має бути {len(raw)}, а зараз {len(df)}")
+expect(len(df) == len(raw), f"Рядки не прибирай: було {len(raw)}, а зараз {len(df)}")
 NAMES = ["Голосіївський", "Дарницький", "Оболонський", "Шевченківський"]
 names = sorted(df["district"].unique().tolist())
 expect(names == NAMES, f"У district мають бути рівно {NAMES}, а зараз {names}")
@@ -722,11 +722,11 @@ df["minutes"] = (df["delivered_at"] - df["ordered_at"]).dt.total_seconds() / 60
 print(df["minutes"].describe().round(1))`,
           check: `df = need("df", pd.DataFrame)
 raw = pd.read_csv(io.StringIO(RAW), sep=";")
-expect(len(df) == len(raw), f"Рядки не прибирай: має бути {len(raw)}, а зараз {len(df)}")
+expect(len(df) == len(raw), f"Рядки не прибирай: було {len(raw)}, а зараз {len(df)}")
 for col in ["ordered_at", "delivered_at"]:
     expect(pd.api.types.is_datetime64_any_dtype(df[col]), f"{col} має бути datetime, а зараз {df[col].dtype}")
 expect(df["ordered_at"].notna().all(), "Частина ordered_at не розпізналась (NaT)")
-expect(df["delivered_at"].isna().sum() == raw["delivered_at"].isna().sum(), f"NaT у delivered_at має бути стільки ж, скільки порожніх клітинок: {raw['delivered_at'].isna().sum()}")
+expect(df["delivered_at"].isna().sum() == raw["delivered_at"].isna().sum(), f"NaT у delivered_at має бути стільки ж, скільки порожніх клітинок, а зараз {df['delivered_at'].isna().sum()}")
 
 def truth(col):
     s = col.dropna()
@@ -776,16 +776,16 @@ print(orders["complaint"].value_counts(dropna=False))
 print("Неможливий час:", n_bad_time)`,
           check: `import numpy as np
 orders = need("orders", pd.DataFrame)
-expect(len(orders) == 60, f"Замовлень після прибирання повторів має бути 60, а зараз {len(orders)}")
+expect(len(orders) == 60, f"Після прибирання повторів має лишитись по одному рядку на order_id, а зараз рядків {len(orders)}")
 expect(orders["order_id"].is_unique, "У orders лишились повтори номерів")
-expect(list(orders.index) == list(range(len(orders))), "Індекс orders має йти з нуля: reset_index(drop=True)")
+expect(list(orders.index) == list(range(len(orders))), "Індекс orders має йти з нуля без пропусків")
 expect(str(orders["complaint"].dtype) == "boolean", f"complaint має бути типу boolean, а зараз {orders['complaint'].dtype}")
-expect(int(orders["complaint"].isna().sum()) == 3, f"Порожні скарги мають лишитися пропусками: їх 3, а зараз {int(orders['complaint'].isna().sum())}")
-expect(int(orders["complaint"].sum()) == 12, f"Скарг (True) має бути 12, а зараз {int(orders['complaint'].sum())}: перевір, чи всі написання «так» розпізнано")
+expect(int(orders["complaint"].isna().sum()) == 3, f"Порожні скарги мають лишитися пропусками, а зараз пропусків {int(orders['complaint'].isna().sum())}")
+expect(int(orders["complaint"].sum()) == 12, f"Кількість скарг (True) неправильна, зараз {int(orders['complaint'].sum())}: перевір, чи всі написання «так» розпізнано")
 n_bad_time = need("n_bad_time", (int, np.integer))
-expect(n_bad_time == 2, f"Рядків з неможливим часом 2, а n_bad_time = {n_bad_time}")
+expect(n_bad_time == 2, f"n_bad_time: кількість рядків з неможливим часом, а зараз {n_bad_time}")
 expect(orders["minutes"].min() >= 0 and orders["minutes"].max() <= 180, "У minutes лишились від'ємні чи понад 180 хвилин значення")
-expect(int(orders["minutes"].isna().sum()) == 5, f"Пропусків у minutes має бути 5: 3 недоставлені і 2 неможливі, а зараз {int(orders['minutes'].isna().sum())}")`,
+expect(int(orders["minutes"].isna().sum()) == 5, f"Пропуски в minutes це недоставлені замовлення і неможливий час, а зараз їх {int(orders['minutes'].isna().sum())}")`,
         },
         {
           title: 'Райони, місяці, скарги',
@@ -843,17 +843,17 @@ why = {
 for d, vals in EXP.items():
     for c, e in zip(cols, vals):
         g = float(summary.loc[d, c])
-        expect(abs(g - e) < 1e-4, f"summary, {d}, {c}: очікувалось {e:.1f}, а зараз {g:.1f}. {why[c]}")
+        expect(abs(g - e) < 1e-4, f"summary, {d}, {c}: зараз {g:.1f}, це не те. {why[c]}")
 expect(summary["median_min"].is_monotonic_decreasing, "summary має бути відсортована за median_min від найбільшої")
 by_month = need("by_month", pd.DataFrame)
 expect(by_month.shape == (2, 4), f"by_month: 2 місяці на 4 райони, а зараз {by_month.shape}")
 for d, vals in EXP_MONTH.items():
     expect(d in by_month.columns, f"У by_month немає колонки {d}")
-    expect(all(abs(float(a) - b) < 1e-9 for a, b in zip(by_month[d], vals)), f"by_month, {d}: очікувалось {vals}, а зараз {[float(v) for v in by_month[d]]}")
+    expect(all(abs(float(a) - b) < 1e-9 for a, b in zip(by_month[d], vals)), f"by_month, {d}: значення неправильні, зараз {[float(v) for v in by_month[d]]}")
 cbl = need("complaint_by_late", pd.Series)
 for label, e in [("до 60 хв", 7.5), ("понад 60 хв", 75.0)]:
     expect(label in cbl.index, f"У complaint_by_late немає мітки {label!r}")
-    expect(abs(float(cbl[label]) - e) < 1e-6, f"complaint_by_late[{label!r}]: очікувалось {e}, а зараз {float(cbl[label]):.2f}. Рахуй серед доставок з відомим часом і відомою відповіддю")`,
+    expect(abs(float(cbl[label]) - e) < 1e-6, f"complaint_by_late[{label!r}]: зараз {float(cbl[label]):.2f}, це не те. Рахуй серед доставок з відомим часом і відомою відповіддю")`,
         },
         {
           title: 'Дві панелі',

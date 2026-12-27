@@ -49,7 +49,7 @@ print(*[discount_rate(t) for t in [1999.99, 2000, 4999.99, 5000, 25000]])`,
 cases = [(1999.99, 0.0), (2000, 0.02), (4999.99, 0.02), (5000, 0.05), (19999, 0.05), (20000, 0.10), (25000, 0.10)]
 for total, rate in cases:
     got = discount_rate(total)
-    expect(approx(got, rate), f"discount_rate({total}) має дати {rate}, а дала {got}")
+    expect(approx(got, rate), f"discount_rate({total}) дає неправильну ставку {got}")
 expect(approx(discount_rate(100, [(0, 0.07)]), 0.07), "Параметр tiers має замінювати пороги: discount_rate(100, [(0, 0.07)]) це 0.07")
 expect(approx(discount_rate(13000, [(12000, 0.08), (3000, 0.04)]), 0.08), "Для 13000 з порогами [(12000, 0.08), (3000, 0.04)] ставка 0.08")`,
         },
@@ -83,10 +83,10 @@ for client, cart in CARTS.items():
 final_price = need("final_price")
 for client, cart in CARTS.items():
     net = sum(p * q for _, p, q in cart)
-    expect(approx(cart_total(cart), net), f"cart_total для «{client}» має дати {net:.2f}")
+    expect(approx(cart_total(cart), net), f"cart_total для «{client}» дає неправильну суму {cart_total(cart)}")
     rate = max([r for t, r in TIERS if net >= t] or [0.0])
     want = round(net * (1 - rate) * 1.2, 2)
-    expect(approx(final_price(cart), want), f"final_price для «{client}» має дати {want:.2f}, а дала {final_price(cart)}")
+    expect(approx(final_price(cart), want), f"final_price для «{client}» дає неправильну ціну {final_price(cart)}")
 one = [("Тест", 1000.0, 1)]
 expect(approx(final_price(one, [(0, 0.10)]), 1080.0), "final_price(cart, tiers) має брати пороги з параметра: 1000 зі знижкою 10% і ПДВ це 1080.00")
 expect(approx(final_price(one, [(0, 0.10)], vat=0), 900.0), "Параметр vat має замінювати ставку ПДВ: з vat=0 це 900.00")`,
@@ -113,7 +113,7 @@ for client, cart in CARTS.items():
     for policy, tiers in POLICIES.items():
         rate = max([r for t, r in tiers if net >= t] or [0.0])
         want = round(net * (1 - rate) * 1.2, 2)
-        expect(approx(results[client][policy], want), f"Для «{client}» за схемою «{policy}» ціна {want:.2f}, а в results {results[client][policy]}")`,
+        expect(approx(results[client][policy], want), f"Для «{client}» за схемою «{policy}» ціна неправильна, у results зараз {results[client][policy]}")`,
         },
         {
           title: 'Що пропонувати',
@@ -138,7 +138,7 @@ for client, policy in best.items():
 for client, prices in results.items():
     low = min(prices.values())
     expect(client in best, f"У best немає клієнта «{client}»")
-    expect(prices.get(best[client]) == low, f"Для «{client}» найдешевша схема дає {low:.2f}, а обрана «{best[client]}»")`,
+    expect(prices.get(best[client]) == low, f"Для «{client}» обрано «{best[client]}», а є дешевша схема")`,
         },
       ],
     },
@@ -222,8 +222,8 @@ expect(callable(parse_order), "parse_order має бути функцією")
 r = parse_order(ORDERS[0])
 want = {"id": 1001, "date": _date(2026, 4, 1), "city": "Київ", "qty": 2, "price": 1249.0}
 expect(isinstance(r, dict), f"parse_order має повертати словник, а повернула {type(r).__name__}")
-expect(type(r.get("date")) is _date, "date має бути datetime.date: візьми .date() від результату strptime")
-expect(r == want, f"parse_order(ORDERS[0]) має повернути {want}, а повернула {r}")
+expect(type(r.get("date")) is _date, "date має бути датою без часу: datetime.date")
+expect(r == want, f"parse_order(ORDERS[0]) повернула не те: {r}")
 cases = [
     ("1;2026-04-01;Київ;1", "неправильна кількість полів"),
     ("1;2026-04-01;Київ;1;10;5", "неправильна кількість полів"),
@@ -238,11 +238,11 @@ for line, reason in cases:
     try:
         parse_order(line)
     except ValueError as exc:
-        expect(str(exc) == reason, f"Для рядка {line!r} причина має бути «{reason}», а зараз «{exc}»")
+        expect(str(exc) == reason, f"Для рядка {line!r} причина не та: «{exc}»")
     except Exception as exc:
         expect(False, f"Для рядка {line!r} функція має піднімати ValueError, а підняла {type(exc).__name__}")
     else:
-        expect(False, f"parse_order({line!r}) має підняти ValueError з причиною «{reason}»")`,
+        expect(False, f"parse_order({line!r}) має підняти ValueError з причиною, а не підняла")`,
         },
         {
           title: 'Коректні окремо, помилки окремо',
@@ -277,9 +277,9 @@ for n, reason in errors:
 errors = need("errors", list)
 want = [(3, "кількість не ціле число"), (5, "некоректна дата"), (7, "неправильна кількість полів"), (8, "кількість має бути більше 0"), (11, "ціна не число"), (14, "некоректна дата"), (16, "ціна має бути більше 0")]
 expect(all(isinstance(e, tuple) and len(e) == 2 for e in errors), "Кожна помилка має бути кортежем (номер рядка, причина)")
-expect([e[0] for e in errors] == [w[0] for w in want], f"Помилки мають бути в рядках {[w[0] for w in want]} (нумерація з 1), а зараз {[e[0] for e in errors]}")
-expect(errors == want, f"Причини помилок мають бути: {want}")
-expect(len(good) == len(ORDERS) - len(want), f"Коректних замовлень має бути {len(ORDERS) - len(want)}, а зараз {len(good)}")
+expect([e[0] for e in errors] == [w[0] for w in want], f"Номери рядків з помилками неправильні, зараз {[e[0] for e in errors]}: нумерація з 1")
+expect(errors == want, f"Причини помилок не ті, зараз {errors}")
+expect(len(good) == len(ORDERS) - len(want), f"Кількість коректних замовлень неправильна, у good зараз {len(good)}")
 expect([g["id"] for g in good] == [int(line.split(";")[0]) for n, line in enumerate(ORDERS, start=1) if n not in dict(want)], "У good мають бути всі коректні замовлення в порядку ORDERS")`,
         },
         {
@@ -317,9 +317,9 @@ for n, line in enumerate(ORDERS, start=1):
         continue
     p = line.split(";")
     ref[p[2]] = ref.get(p[2], 0) + int(p[3]) * float(p[4])
-expect(set(revenue) == set(ref), f"У revenue мають бути міста: {sorted(ref)}")
+expect(set(revenue) == set(ref), f"У revenue мають бути всі міста з good, а зараз {sorted(revenue)}")
 for city, total in ref.items():
-    expect(approx(revenue[city], round(total, 2)), f"Виручка {city} має бути {total:.2f}, а зараз {revenue[city]}")
+    expect(approx(revenue[city], round(total, 2)), f"Виручка {city} неправильна, зараз {revenue[city]}")
 vals = list(revenue.values())
 expect(vals == sorted(vals, reverse=True), "Міста в revenue мають іти за спаданням виручки")`,
         },
@@ -354,7 +354,7 @@ print(f"Найчастіша причина: {top_reason} ({top_count})")`,
           check: `from collections import Counter as _Counter
 reasons = need("reasons", dict)
 want = _Counter(r for n, r in errors)
-expect(dict(reasons) == dict(want), f"reasons має рахувати причини з errors: {dict(want)}")`,
+expect(dict(reasons) == dict(want), f"reasons має рахувати, скільки разів кожна причина є в errors, а зараз {dict(reasons)}")`,
         },
       ],
     },
@@ -449,13 +449,13 @@ for name, ts in VISITS:
     dt = _dt.strptime(ts, "%d.%m.%Y %H:%M")
     k = (name, dt.date())
     ref[k] = min(ref.get(k, dt), dt)
-expect(len(first_in) == len(ref), f"У first_in має бути {len(ref)} пар (імʼя, дата), а зараз {len(first_in)}")
+expect(len(first_in) == len(ref), f"У first_in не та кількість пар (імʼя, дата), зараз {len(first_in)}")
 for k, dt in ref.items():
     expect(k in first_in, f"Немає ключа {k}: ключ це (імʼя, datetime.date)")
-    expect(first_in[k] == dt, f"Для {k[0]} {k[1]} перший вхід о {dt:%H:%M}, а у first_in {first_in[k]}")
+    expect(first_in[k] == dt, f"Для {k[0]} {k[1]} у first_in {first_in[k]}: це не перший вхід за день")
 for i, d in enumerate(DAYS):
     n = sum(1 for (name, day) in ref if day.weekday() == i)
-    expect(by_weekday.get(d, 0) == n, f"by_weekday[{d!r}] має бути {n}")`,
+    expect(by_weekday.get(d, 0) == n, f"by_weekday[{d!r}] неправильне, зараз {by_weekday.get(d, 0)}")`,
         },
         {
           title: 'Запізнення',
@@ -504,8 +504,8 @@ for (name, day), dt in first_in.items():
     ref_total[name] = ref_total.get(name, 0) + m
     ref_days[name] = ref_days.get(name, 0) + (1 if m else 0)
 for name in ref_total:
-    expect(late_total.get(name) == ref_total[name], f"У {name} сума запізнень {ref_total[name]} хв, а в late_total {late_total.get(name)}")
-    expect(late_days.get(name, 0) == ref_days[name], f"У {name} днів із запізненням {ref_days[name]}, а в late_days {late_days.get(name, 0)}")`,
+    expect(late_total.get(name) == ref_total[name], f"Сума запізнень {name} неправильна, у late_total зараз {late_total.get(name)}")
+    expect(late_days.get(name, 0) == ref_days[name], f"Кількість днів із запізненням {name} неправильна, у late_days зараз {late_days.get(name, 0)}")`,
         },
         {
           title: 'Найдовша серія',
@@ -549,7 +549,7 @@ expect(longest_streak([_d(2026, 3, 4), _d(2026, 3, 2), _d(2026, 3, 3)]) == 3, "�
 expect(longest_streak([_d(2026, 3, 2), _d(2026, 3, 2), _d(2026, 3, 3)]) == 2, "Повтори дати не подовжують серію")
 expect(longest_streak([_d(2026, 3, 5), _d(2026, 3, 9)]) == 1, "Четвер і понеділок без пʼятниці: серія 1")
 want = {"Богдан": 6, "Марина": 9, "Оксана": 7}
-expect(streaks == want, f"streaks має бути {want}, а зараз {streaks}")`,
+expect(streaks == want, f"streaks неправильне, зараз {streaks}")`,
         },
         {
           title: 'Кому премія',

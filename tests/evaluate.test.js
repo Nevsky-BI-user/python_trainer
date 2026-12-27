@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareOutput, exercisePayload, judge, normalizeOutput, stepPayload } from '../src/core/evaluate.js';
+import { compareOutput, describeMismatch, exercisePayload, judge, normalizeOutput, stepPayload } from '../src/core/evaluate.js';
 
 const ok = (stdout, check = null) => ({ stdout, stderr: '', error: null, errorType: null, errorLine: null, check, images: [], truncated: false });
 
@@ -48,6 +48,22 @@ describe('payloads', () => {
   });
   it('задача без setup не додає порожній блок', () => {
     expect(stepPayload({ steps: [{ solution: 'A' }, { solution: 'B' }] }, 1, 'x').prelude).toEqual(['A']);
+  });
+});
+
+describe('describeMismatch', () => {
+  const cases = [
+    ['порожній вивід', '', '10', 'Вивід порожній: виведи результат'],
+    ['бракує рядків', 'a\nb', 'a\nb\nc', 'Бракує рядків: є 2, а треба 3'],
+    ['зайві рядки', 'a\nb', 'a', 'Зайвий вивід після рядка 1'],
+    ['пробіли', '1,2', '1, 2', 'Вивід: перевір пробіли'],
+    ['регістр', 'a\nкиїв', 'a\nКиїв', 'Рядок 2: перевір великі й малі літери'],
+    ['інше значення', 'a\n11', 'a\n10', 'Рядок 2 не збігається з очікуваним'],
+    ['один рядок', '11', '10', 'Вивід не збігається з очікуваним'],
+    ['збіг', '10\n', '10', ''],
+  ];
+  it.each(cases)('%s', (_, actual, expected, message) => {
+    expect(describeMismatch(actual, expected)).toBe(message);
   });
 });
 

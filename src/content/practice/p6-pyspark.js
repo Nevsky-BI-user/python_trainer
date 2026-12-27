@@ -28,10 +28,10 @@ print(df.count())`,
           check: `import pandas as pd
 raw = pd.read_csv("bikes.csv")
 df = need("df")
-expect(hasattr(df, "dtypes") and hasattr(df, "printSchema"), "df має бути таблицею Spark: spark.read.csv(...)")
-expect(df.columns == list(raw.columns), f"Колонки мають бути {list(raw.columns)}, а зараз {df.columns}: чи є header=True?")
-expect(dict(df.dtypes)["member"] == "int", "member має бути числом: додай inferSchema=True")
-expect(df.count() == len(raw), f"Рядків має бути {len(raw)}")`,
+expect(hasattr(df, "dtypes") and hasattr(df, "printSchema"), "df має бути таблицею Spark")
+expect(df.columns == list(raw.columns), f"Колонки не ті, зараз {df.columns}: назви стоять у першому рядку файлу")
+expect(dict(df.dtypes)["member"] == "int", "member має бути числом, а не текстом")
+expect(df.count() == len(raw), f"У df мають бути всі рядки файлу, а зараз {df.count()}")`,
         },
         {
           title: 'Рік і всі поїздки',
@@ -84,7 +84,7 @@ got = {row["year"]: row for row in years.collect()}
 expect(sorted(got) == [2011, 2012], "У years має бути два рядки: 2011 і 2012")
 for year in want.index:
     for name in ["casual", "member"]:
-        expect(got[year][name] == want.loc[year, name], f"{name} за {year} має бути {want.loc[year, name]}, а зараз {got[year][name]}")
+        expect(got[year][name] == want.loc[year, name], f"{name} за {year} неправильне, зараз {got[year][name]}")
 for name in ["casual", "member"]:
     ratio = round(want.loc[2012, name] / want.loc[2011, name], 2)
     expect(f"{name} {ratio}" in OUTPUT, f"Виведи ріст {name} з двома знаками")`,
@@ -114,10 +114,10 @@ raw = pd.read_csv("bikes.csv")
 want = raw.groupby("weather").agg(days=("date", "size"), casual=("casual", "mean"), member=("member", "mean"))
 weather = need("weather")
 rows = weather.collect()
-expect(len(rows) == len(want), f"Рядків має бути {len(want)}: по одному на погоду")
+expect(len(rows) == len(want), f"Має бути по одному рядку на погоду, а зараз рядків {len(rows)}")
 for row in rows:
     name = row["weather"]
-    expect(row["days"] == want.loc[name, "days"], f"Днів з погодою «{name}» має бути {want.loc[name, 'days']}")
+    expect(row["days"] == want.loc[name, "days"], f"Кількість днів з погодою «{name}» неправильна, зараз {row['days']}")
     for col in ["casual", "member"]:
         expect(abs(row[col] - want.loc[name, col]) <= 0.5, f"{col} для «{name}» має бути середнім, округленим до цілого")
 expect([r["casual"] for r in rows] == sorted((r["casual"] for r in rows), reverse=True), "Порядок: від найбільших casual")`,
@@ -151,7 +151,7 @@ expect(len(rows) == 4, "Рядків має бути 4, по одному на �
 for row in rows:
     line = want.loc[row["season"]]
     expect(row["2011"] == line["2011"] and row["2012"] == line["2012"], f"Перевір суму поїздок для «{row['season']}»")
-    expect(approx(row["growth"], round(line["2012"] / line["2011"], 2)), "growth це 2012 рік поділити на 2011, два знаки")
+    expect(approx(row["growth"], round(line["2012"] / line["2011"], 2)), "growth неправильний: у скільки разів 2012 рік більший за 2011, два знаки")
 expect([r["growth"] for r in rows] == sorted((r["growth"] for r in rows), reverse=True), "Порядок: від найбільшого росту")`,
         },
       ],
@@ -273,8 +273,8 @@ rows = moves.collect()
 expect(len(rows) == 5, "Має бути 5 рядків, по одному на рік")
 for row in rows:
     own = [r["change"] for r in known if r["month"].startswith(str(row["year"]))]
-    expect(row["up"] == sum(c > 0 for c in own), f"up за {row['year']} має бути {sum(c > 0 for c in own)}, а зараз {row['up']}")
-    expect(row["down"] == sum(c < 0 for c in own), f"down за {row['year']} має бути {sum(c < 0 for c in own)}, а зараз {row['down']}")`,
+    expect(row["up"] == sum(c > 0 for c in own), f"up за {row['year']} неправильне, зараз {row['up']}")
+    expect(row["down"] == sum(c < 0 for c in own), f"down за {row['year']} неправильне, зараз {row['down']}")`,
         },
       ],
     },
@@ -305,7 +305,7 @@ print(spark.read.table("bronze_sales").count())`,
 expect(spark.catalog.tableExists("bronze_sales"), "Таблиці bronze_sales ще немає: потрібен saveAsTable")
 bronze = spark.read.table("bronze_sales")
 expect(bronze.count() == len(pd.read_csv("shop.csv")), "У bronze_sales мають бути всі рядки файлу")
-expect(dict(bronze.dtypes)["CustomerID"] == "string", "Типи мають бути зі схеми SCHEMA: передай schema=SCHEMA")`,
+expect(dict(bronze.dtypes)["CustomerID"] == "string", "Типи мають бути зі схеми SCHEMA")`,
         },
         {
           title: 'Причина для кожного рядка',
@@ -341,10 +341,10 @@ def kind(r):
 want = flat.apply(kind, axis=1).value_counts()
 marked = need("marked")
 expect("reason" in marked.columns, "У marked має бути колонка reason")
-expect(marked.count() == len(flat), f"Без повних повторів має бути {len(flat)} рядків, а зараз {marked.count()}")
+expect(marked.count() == len(flat), f"Прибери повні повтори і лише їх: рядків зараз {marked.count()}")
 got = {r["reason"]: r["count"] for r in marked.groupBy("reason").count().collect()}
 for name, n in want.items():
-    expect(got.get(name, 0) == n, f"Рядків з причиною {name} має бути {n}, а зараз {got.get(name, 0)}")`,
+    expect(got.get(name, 0) == n, f"Кількість рядків з причиною {name} неправильна, зараз {got.get(name, 0)}")`,
         },
         {
           title: 'Silver: чисті продажі',
@@ -374,7 +374,7 @@ expect(dict(good.dtypes).get("total") == "decimal(10,2)", f"total має бут�
 expect(good.count() + bad.count() == marked.count(), "Рядки не сходяться: silver_sales разом з rejected_sales мають дати всі рядки marked")
 expect(good.count() == marked.filter("reason = 'ok'").count(), "У silver_sales мають бути лише рядки з reason ok")
 pairs = [(r["Quantity"] * r["UnitPrice"], float(r["total"])) for r in good.collect()]
-expect(all(abs(a - b) < 0.011 for a, b in pairs), "total це Quantity помножити на UnitPrice")`,
+expect(all(abs(a - b) < 0.011 for a, b in pairs), "total неправильний: це сума рядка чека, кількість на ціну")`,
         },
         {
           title: 'Gold: виручка за годинами',
@@ -404,10 +404,10 @@ for r in spark.read.table("silver_sales").collect():
     slot[0].add(r["InvoiceNo"])
     slot[1] += r["total"]
 rows = {r["hour"]: r for r in gold.collect()}
-expect(sorted(rows) == sorted(want), f"Години мають бути {sorted(want)}, а зараз {sorted(rows)}")
+expect(sorted(rows) == sorted(want), f"Години не ті, зараз {sorted(rows)}")
 for hour, (invoices, revenue) in want.items():
-    expect(rows[hour]["invoices"] == len(invoices), f"Чеків о {hour} годині має бути {len(invoices)}: рахуй різні номери")
-    expect(abs(float(rows[hour]["revenue"]) - float(revenue)) < 0.01, f"Виручка о {hour} годині має бути {revenue}")`,
+    expect(rows[hour]["invoices"] == len(invoices), f"Кількість чеків о {hour} годині неправильна, зараз {rows[hour]['invoices']}: рахуй різні номери")
+    expect(abs(float(rows[hour]["revenue"]) - float(revenue)) < 0.01, f"Виручка о {hour} годині неправильна, зараз {rows[hour]['revenue']}")`,
         },
         {
           title: 'Gold: головний товар країни',
@@ -444,9 +444,9 @@ for (country, code), revenue in sums.items():
     if country not in best or (-revenue, code) < (-best[country][1], best[country][0]):
         best[country] = (code, revenue)
 rows = gold.collect()
-expect(len(rows) == len(best), f"Має бути {len(best)} рядків, по одному на країну, а зараз {len(rows)}")
+expect(len(rows) == len(best), f"Має бути по одному рядку на країну, а зараз рядків {len(rows)}")
 for r in rows:
-    expect(r["StockCode"] == best[r["Country"]][0], f"Для {r['Country']} найбільше дав товар {best[r['Country']][0]}")`,
+    expect(r["StockCode"] == best[r["Country"]][0], f"Для {r['Country']} товар {r['StockCode']} не той, що дав найбільше")`,
         },
       ],
     },
