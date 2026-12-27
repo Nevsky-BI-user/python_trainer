@@ -11,7 +11,7 @@ Vite 8 + ванільний JS (ES-модулі), CodeMirror 6, Pyodide 314.0.7 
   цитується у звіті.
 - Дрібна правка (текст, підпис, один елемент): `python scripts/check_layout.py --only
   <сторінка> --widths 1440 --no-python`, сторінки: home, lesson, task, sandbox, notfound,
-  head, help, chat, visuals, adaptive, mobile, canary, python, spark. Частини йдуть одночасно з `--no-build` і
+  head, help, chat, functions, visuals, adaptive, mobile, canary, python, spark. Частини йдуть одночасно з `--no-build` і
   різними `--port`.
 - Контент: `npm run verify -- --only <id>` (урок `l7-2`, модуль `m7`, рівень `p4`, задача `p4-1`).
 
@@ -56,6 +56,11 @@ Vite 8 + ванільний JS (ES-модулі), CodeMirror 6, Pyodide 314.0.7 
 - Стоси рядків мають спільні колонки: ширина за вмістом рахується на весь стос
   (`fitColumn` у `src/ui/dom.js`, `--count-ch`, `--level-count-ch`), лічильники в `ch`
   з `tabular-nums`. Число стоїть одразу за найдовшою назвою стосу.
+- Праворуч стоїть одна з двох панелей: асистент або перелік функцій. Відкриття, фокус, місце тексту під
+  час читання і клавіші спільні: `src/ui/side-panel.js`, клас `.panel`. Нова панель іде через нього.
+- Перелік функцій (`src/ui/functions.js`) рахує збірка з контенту (`scripts/lib/functions.mjs`), руками його
+  не пишуть. Приклад у ньому ніколи не береться з розв'язку; короткого прикладу в уроках немає: рядок у
+  `CALLS` (`src/content/notations.js`). Клік вписує лише ім'я (`src/core/insertion.js`).
 - Асистент одна панель на весь застосунок (`#assistant`, `src/ui/assistant.js`), не блок у вмісті.
   Сторінка віддає `assistant: { context, places }`; місце на ній (`place`) несе `id`, умову й код.
   Розмова належить місцю (`place.id`), а не сторінці: нова вправа не показує старий чат.

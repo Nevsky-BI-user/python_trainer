@@ -496,7 +496,7 @@ except ValueError as exc:
 <figure data-visual="parse"></figure>
 <p>Що вміє дата <code>d</code>:</p>
 <ul>
-<li><code>d.year</code>, <code>d.month</code>, <code>d.day</code>, <code>d.hour</code>: її частини, <code>d.date()</code>: сама дата без часу</li>
+<li><code>d.year</code>, <code>d.month</code>, <code>d.day</code>, <code>d.hour</code>, <code>d.minute</code>: її частини, <code>d.date()</code>: сама дата без часу</li>
 <li><code>d.weekday()</code>: номер дня тижня, 0 понеділок, 6 неділя</li>
 <li><code>d.strftime("%d.%m.%Y")</code>: робить з дати текст, шаблон той самий</li>
 <li><code>d2 - d1</code>: скільки минуло між датами. <code>(d2 - d1).days</code> у днях, <code>(d2 - d1).total_seconds() / 60</code> у хвилинах</li>

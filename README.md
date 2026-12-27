@@ -77,6 +77,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\shortcut.ps1
 Порт сталий, бо браузер зберігає прогрес окремо для кожної адреси: у `npm run dev` на
 5173 прогрес свій.
 
+## Функції уроку
+
+Кнопка «Функції» у шапці уроку й задачі або Ctrl+K відкриває панель праворуч: усі функції і записи,
+які тут потрібні, з поясненням одним рядком і прикладом. Спершу нове, далі вже знайоме з номером уроку,
+де це пояснено. Клік по функції вписує в редактор її ім'я, дужки й аргументи пише учень. З клавіатури:
+стрілки, Enter, Esc. Перелік збирається з контенту під час збірки (`scripts/lib/functions.mjs`).
+
 ## Асистент
 
 Працює лише в локальному запуску (ярлик, `npm start`, `npm run dev`) і на власному ключі
@@ -129,7 +136,7 @@ pip install playwright; python -m playwright install chromium
 python scripts/check_layout.py --only home --widths 1440 --no-python
 ```
 
-Сторінки для `--only`: home, lesson, task, sandbox, notfound, head (заголовки в шапці), help (підказки), chat (асистент),
+Сторінки для `--only`: home, lesson, task, sandbox, notfound, head (заголовки в шапці), help (підказки), chat (асистент), functions (перелік функцій),
 visuals (малюнки), adaptive (проміжні ширини), mobile, canary, python. Частини можна запускати
 одночасно: `--no-build` і свій `--port` кожній.
 

@@ -8,7 +8,7 @@ export default {
       intro: 'Pandas це таблиці в Python, як Excel, тільки кожну дію записано в коді. Завтра прийде новий файл із замовленнями, запустиш той самий код і отримаєш готовий звіт.',
       theory: `<p>Підключають pandas так: <code>import pandas as pd</code>.</p>
 <ul>
-<li><strong>Series</strong>: одна колонка. <code>pd.Series([10, 20], index=["a", "b"])</code>: числа 10 і 20 з підписами a і b. Число беруть за підписом: <code>s["a"]</code></li>
+<li><strong>Series</strong>: одна колонка. <code>pd.Series([10, 20], index=["a", "b"])</code>: числа 10 і 20 з підписами a і b. Число беруть за підписом: <code>s["a"]</code>. Усі підписи разом: <code>s.index</code>, самі числа без підписів: <code>s.values</code></li>
 <li><strong>DataFrame</strong>: ціла таблиця. <code>pd.DataFrame({"city": ["Львів", "Одеса"], "sales": [10, 20]})</code>: ключі словника стають назвами колонок</li>
 </ul>
 <figure data-visual="frame"></figure>
@@ -210,6 +210,8 @@ print(df["price"].mean())`,
 <li><code>df["price"].isna()</code>: ціни немає, клітинка порожня</li>
 </ul>
 <figure data-visual="checks"></figure>
+<p>Рядок можна взяти і за місцем: <code>df.iloc[0]</code> перший, <code>df.iloc[-1]</code> останній. Рахують від нуля, як у списку. А <code>loc</code> бере за підписом рядка: <code>df.loc["Львів"]</code>. Після коми можна назвати колонку: <code>df.loc["Львів", "чай"]</code> дасть одне число. Замість підпису годиться й умова: <code>df.loc[df["чай"] &gt; 70, "кава"]</code>. Дужки після <code>loc</code> та <code>iloc</code> квадратні.</p>
+<figure data-visual="places"></figure>
 <p>Команди для тексту ти вже знаєш. Щоб застосувати їх до всієї колонки, перед ними пишуть <code>.str</code>: <code>.str.lower()</code>, <code>.str.strip()</code>, <code>.str.replace(...)</code>.</p>
 <p>Якщо з відібраними рядками працюватимеш далі, зроби копію: <code>kyiv = df[df["city"] == "Київ"].copy()</code>. Тоді зміни в <code>kyiv</code> не зачеплять <code>df</code>. Перейменувати колонку: <code>df.rename(columns={"salary": "pay"})</code>.</p>`,
       visuals: {
@@ -225,6 +227,12 @@ print(df["price"].mean())`,
           setup: 'import pandas as pd\ndf = pd.DataFrame({"name": ["Apple TV", "Чохол Apple", "Кабель", "Навушники"], "price": [200, 100, 45, None]})',
           from: ['df'],
           ops: [{ mask: 'df["name"].isin(["Кабель", "Навушники"])' }, { mask: 'df["price"].between(100, 200)' }, { mask: 'df["name"].str.contains("Apple")' }, { mask: 'df["name"].str.startswith("Apple")' }, { mask: 'df["price"].isna()' }],
+        },
+        places: {
+          kind: 'frames',
+          setup: 'import pandas as pd\ndf = pd.DataFrame({"кава": [120, 90, 150], "чай": [80, 60, 75]}, index=["Київ", "Львів", "Одеса"])',
+          from: ['df'],
+          ops: ['df.iloc[0]', 'df.loc["Львів"]', 'df.loc["Львів", "чай"]', 'df.loc[df["чай"] > 70, "кава"]'],
         },
       },
       examples: [
@@ -352,6 +360,30 @@ df = pd.DataFrame({"name":["A","B","C","D","E"], "salary":[45000, 60000, 50000, 
           solution: `import pandas as pd
 df = pd.DataFrame({"name":["A","B","C","D","E"], "salary":[45000, 60000, 50000, 72000, 40000]})
 print(len(df[df["salary"] >= 50000]))`,
+        },
+        {
+          task: 'У таблиці виручка по днях, день за днем. Виведи виручку останнього дня: візьми колонку <code>revenue</code>, а з неї останнє число за місцем.',
+          starter: `import pandas as pd
+df = pd.DataFrame({"day": ["пн", "вт", "ср", "чт"], "revenue": [4200, 3900, 5100, 4700]})
+# твій код
+`,
+          expected: '4700',
+          solution: `import pandas as pd
+df = pd.DataFrame({"day": ["пн", "вт", "ср", "чт"], "revenue": [4200, 3900, 5100, 4700]})
+print(df["revenue"].iloc[-1])`,
+          hint: 'Колонку беруть за назвою, а останнє число через iloc з номером -1.',
+        },
+        {
+          task: 'Підписи рядків тут назви міст. Виведи залишок кави (<code>coffee</code>) у Львові одним записом через <code>loc</code>.',
+          starter: `import pandas as pd
+stock = pd.DataFrame({"coffee": [35, 12, 48], "tea": [20, 31, 9]}, index=["Київ", "Львів", "Одеса"])
+# твій код
+`,
+          expected: '12',
+          solution: `import pandas as pd
+stock = pd.DataFrame({"coffee": [35, 12, 48], "tea": [20, 31, 9]}, index=["Київ", "Львів", "Одеса"])
+print(stock.loc["Львів", "coffee"])`,
+          hint: 'У квадратних дужках після loc спершу підпис рядка, після коми назва колонки.',
         },
       ],
     },

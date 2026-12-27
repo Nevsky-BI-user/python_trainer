@@ -81,6 +81,7 @@ export function lessonView(ctx, route) {
     title: `${number} ${lesson.title}`,
     update: (r) => r.name === 'lesson' && r.id === lesson.id,
     assistant: { context: () => lessonContext(entry), places: () => [reading, ...exercises.map((e) => e.place)] },
+    functions: { id: lesson.id, kind: 'lesson' },
     anchorId: (r) => (r.anchor ? `${lesson.id}/${r.anchor}` : null),
     destroy() {
       unsubscribe();

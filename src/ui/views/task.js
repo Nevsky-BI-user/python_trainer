@@ -143,6 +143,7 @@ export function taskView(ctx, route) {
     head,
     title: `${number} ${task.title}`,
     assistant: { context: () => taskContext(entry), places: () => [current.place] },
+    functions: { id: task.id, kind: 'task' },
     update(r) {
       if (r.name !== 'task' || r.id !== task.id) return false;
       const i = parseStep(r.step) ?? stepIndex;
