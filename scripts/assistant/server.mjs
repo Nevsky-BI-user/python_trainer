@@ -2,10 +2,12 @@
 //   GET  /api/assistant  { ready }: чи є ключ
 //   POST /api/assistant  { context, messages } → рядки JSON: {text}, наприкінці {stop} або {error, needKey}
 // Ключ у браузер не потрапляє. На GitHub Pages сервера немає, тому й асистента там немає.
+import { guard, json, readJson } from '../lib/local-api.mjs';
 import { EFFORT, KEY_FILE, MAX_TOKENS, MODEL, SYSTEM, readKey } from './config.mjs';
 
-const BODY_LIMIT = 2_000_000;
-const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+// Розмова надсилається щоразу вся, разом із зображеннями.
+const BODY_LIMIT = 60_000_000;
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 const NO_KEY = 'Ключа Claude API ще немає. Відкрий PowerShell у теці тренажера і виконай `npm run key`.';
 
@@ -23,7 +25,7 @@ export function createHandler({ keyFile = KEY_FILE, baseURL, maxRetries = 2, log
 
     let body;
     try {
-      body = parseBody(await readBody(req));
+      body = parseBody(await readJson(req, BODY_LIMIT, 'Розмова завелика для асистента. Почни нову.'));
     } catch (err) {
       return json(res, 400, { error: err.message });
     }
@@ -64,41 +66,27 @@ export function createHandler({ keyFile = KEY_FILE, baseURL, maxRetries = 2, log
   };
 }
 
-/** Запити лише зі сторінки самого тренажера: інший сайт не має витрачати чужі ліміти. */
-function guard(req) {
-  const { host = '', origin } = req.headers;
-  if (!LOCAL_HOST.test(host)) return 'Асистент працює лише на цьому компʼютері.';
-  if (origin && origin !== `http://${host}`) return 'Запит не зі сторінки тренажера.';
-  if (req.method === 'POST' && !/^application\/json\b/.test(req.headers['content-type'] || '')) return 'Очікується JSON.';
-  return null;
-}
-
-async function readBody(req) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > BODY_LIMIT) throw new Error('Код чи вивід завеликий для асистента.');
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
-
-function parseBody(text) {
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error('Запит пошкоджено.');
-  }
+function parseBody(data) {
   const { context, messages } = data ?? {};
-  const valid =
-    typeof context === 'string' &&
-    Array.isArray(messages) &&
-    messages.at(-1)?.role === 'user' &&
-    messages.every((m) => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string' && m.content.trim());
-  if (!valid) throw new Error('Запит пошкоджено.');
-  return { context, messages: messages.map(({ role, content }) => ({ role, content })) };
+  if (typeof context !== 'string' || !Array.isArray(messages) || messages.at(-1)?.role !== 'user') throw new Error('Запит пошкоджено.');
+  return { context, messages: messages.map(parseMessage) };
+}
+
+/** Повідомлення: текст або, коли учень вставив зображення, блоки зображень і тексту. */
+function parseMessage(message) {
+  const { role, content } = message ?? {};
+  const text = (value) => typeof value === 'string' && value.trim() !== '';
+  if (['user', 'assistant'].includes(role) && text(content)) return { role, content };
+  if (role !== 'user' || !Array.isArray(content) || !content.length) throw new Error('Запит пошкоджено.');
+  return {
+    role,
+    content: content.map((block) => {
+      if (block?.type === 'text' && text(block.text)) return { type: 'text', text: block.text };
+      const { type, media_type, data } = block?.type === 'image' ? (block.source ?? {}) : {};
+      if (type !== 'base64' || !IMAGE_TYPES.includes(media_type) || !text(data)) throw new Error('Запит пошкоджено.');
+      return { type: 'image', source: { type, media_type, data } };
+    }),
+  };
 }
 
 /** Помилка Claude API зрозумілими словами: що сталося і що робити. */
@@ -122,9 +110,4 @@ function usageLine(u) {
   const cached = u.cache_read_input_tokens ?? 0;
   const input = u.input_tokens + (u.cache_creation_input_tokens ?? 0) + cached;
   return `Асистент: ${input} токенів на вході (${cached} з кешу), ${u.output_tokens} на виході.`;
-}
-
-function json(res, status, data) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(data));
 }

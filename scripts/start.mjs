@@ -9,15 +9,16 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unwatchFile, watchFile, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TRAINER_PORT } from './progress/file.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Порт сталий: прогрес і код учня лежать у localStorage, а він прив'язаний до адреси з портом.
 // TRAINER_PORT лише для перевірки самого запуску поруч із працюючим тренажером.
-const PORT = Number(process.env.TRAINER_PORT) || 5317;
+const PORT = Number(process.env.TRAINER_PORT) || TRAINER_PORT;
 const APP_URL = `http://localhost:${PORT}/`;
 const SOURCES = ['src', 'scripts/lib', 'index.html', 'vite.config.js', 'package-lock.json'];
 // Те, що сервер читає один раз на старті: після зміни допоможе лише новий процес.
-const SERVER_SOURCES = ['scripts/start.mjs', 'scripts/assistant', 'vite.config.js', 'package-lock.json'];
+const SERVER_SOURCES = ['scripts/start.mjs', 'scripts/assistant', 'scripts/progress', 'scripts/lib/local-api.mjs', 'vite.config.js', 'package-lock.json'];
 const STARTED = Date.now();
 // { pid, started } сервера на цьому порту. Новий запуск пише сюди себе, старий це бачить і виходить.
 const SERVER_FILE = join(ROOT, '.local', `server-${PORT}.json`);

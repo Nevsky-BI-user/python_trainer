@@ -1,9 +1,11 @@
 // Відкрита програма сама переходить на нову збірку, коли локальний сервер перезапущено після
 // оновлення: та сама сторінка, код учня вже збережено. Поки людина друкує, чекає паузи.
+import { LOCAL } from './local.js';
+
 const EVERY = 3000;
 
 export function reloadOnUpdate() {
-  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return;
+  if (!LOCAL) return;
   const page = () => fetch('./', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : null), () => null);
   const loaded = page();
   let typed = 0;

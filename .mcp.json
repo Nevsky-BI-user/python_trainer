@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "python-trainer": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/scripts/progress/mcp.mjs"]
+    }
+  }
+}

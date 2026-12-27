@@ -4,22 +4,24 @@
 // сервер і ключ: scripts/assistant/.
 import { fill, h, seenPart } from './dom.js';
 import { icon } from './icons.js';
+import { encodeImage, imageUrl, pastedImages } from './images.js';
+import { LOCAL } from './local.js';
 import { renderInline, renderMarkdown } from './markdown.js';
 import { button } from './parts.js';
 import { createSidePanel, onShortcut } from './side-panel.js';
-import { AssistantError, ask, assistantReady, questionText } from '../core/assistant.js';
+import { AssistantError, ask, assistantReady, messageContent, questionText } from '../core/assistant.js';
 
-// На GitHub Pages сервера з ключем немає, тому немає і кнопок.
-const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const NO_KEY = 'Ключа Claude API ще немає. Відкрий PowerShell у теці тренажера і виконай `npm run key`.';
 const STOPPED = {
   max_tokens: 'Відповідь задовга і обрізана. Напиши «продовжуй».',
   refusal: 'Claude не відповідає на це питання. Спробуй поставити його інакше.',
 };
+const MAX_IMAGES = 5;
+const IMAGE_HEIGHT = 180; // найвище зображення в розмові
 
 /**
  * btn: кнопка в шапці, panel: порожній <aside>, main: сторінка, onOpen: () => void.
- * Повертає null там, де сервера немає, інакше { show(page), ask(place), close() }.
+ * Повертає null там, де сервера з ключем немає (GitHub Pages), інакше { show(page), ask(place), close() }.
  *
  * page: { context: () => текст про сторінку, places: () => [place] }, перше місце типове.
  * place: { id, title, el, about, state: () => текст, prompts, toCode }: чия розмова, підпис панелі
@@ -29,12 +31,14 @@ const STOPPED = {
 export function createAssistant({ btn, panel, main, onOpen }) {
   if (!LOCAL) return null;
 
-  const talks = new Map(); // id місця → { thread, log, controller, problem, unsent, top }
+  const talks = new Map(); // id місця → { thread, log, controller, problem, unsent: { text, images }, top }
   let page = null;
   let talk = null;
   let place = null; // місце, чия розмова зараз у відкритій панелі
   let touched = null; // вправа, до якої перейшли, де клацали чи писали
   let keyProblem = null;
+  let images = []; // вставлені до питання, яке ще пишуть
+  let encoding = Promise.resolve(); // щойно вставлене зображення ще кодується
 
   const title = h('h2', { class: 'panel-title' });
   const codeBtn = button('left', 'До коду', 'small ghost', { title: 'До коду (Ctrl+I)' });
@@ -42,11 +46,12 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   const closeBtn = button('close', null, 'ghost icon-only', { title: 'Закрити (Esc)', 'aria-label': 'Закрити асистента' });
   const chips = h('div', { class: 'chat-prompts' });
   const note = h('p', { class: 'chat-note', role: 'status', hidden: true });
-  const input = h('textarea', { class: 'chat-input', rows: '1', placeholder: 'Твоє питання', 'aria-label': 'Питання до асистента' });
+  const input = h('textarea', { class: 'chat-input', rows: '1', placeholder: 'Питання або знімок (Ctrl+V)', 'aria-label': 'Питання до асистента' });
   const sendBtn = h('button', { class: 'btn primary icon-only', type: 'submit' });
   const form = h('form', { class: 'chat-form' }, input, sendBtn);
+  const shots = h('div', { class: 'chat-shots', hidden: true });
   const slot = h('div', { class: 'chat-slot' });
-  panel.append(h('header', { class: 'panel-head' }, title, codeBtn, clearBtn, closeBtn), slot, h('div', { class: 'chat-foot' }, chips, note, form));
+  panel.append(h('header', { class: 'panel-head' }, title, codeBtn, clearBtn, closeBtn), slot, h('div', { class: 'chat-foot' }, chips, note, shots, form));
   btn.append(icon('chat'), h('span', {}, 'Асистент'));
   btn.hidden = false;
 
@@ -55,7 +60,7 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   function talkOf(id) {
     if (!talks.has(id)) {
       const log = h('div', { class: 'chat-log panel-scroll', role: 'log', tabindex: '0', 'aria-label': 'Розмова з асистентом' });
-      talks.set(id, { thread: [], log, controller: null, problem: null, unsent: '', top: 0 });
+      talks.set(id, { thread: [], log, controller: null, problem: null, unsent: null, top: 0 });
     }
     return talks.get(id);
   }
@@ -77,6 +82,48 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   function grow() {
     input.style.height = 'auto';
     input.style.height = `${input.scrollHeight + 2}px`;
+  }
+
+  /* ---------- Зображення ---------- */
+
+  function renderShots() {
+    shots.hidden = !images.length;
+    fill(
+      shots,
+      images.map((image, i) =>
+        h(
+          'div',
+          { class: 'chat-shot' },
+          h('img', { src: imageUrl(image), alt: `Зображення ${i + 1}` }),
+          h('button', { type: 'button', title: 'Прибрати', 'aria-label': `Прибрати зображення ${i + 1}`, onclick: () => removeShot(image) }, icon('close')),
+        ),
+      ),
+    );
+  }
+
+  function removeShot(image) {
+    images = images.filter((x) => x !== image);
+    talk.problem = null;
+    renderShots();
+    sync();
+    input.focus();
+  }
+
+  async function addImages(files) {
+    talk.problem = null;
+    for (const file of files) {
+      if (images.length === MAX_IMAGES) {
+        talk.problem = `До одного питання можна додати ${MAX_IMAGES} зображень.`;
+        break;
+      }
+      try {
+        images = [...images, await encodeImage(file)];
+      } catch {
+        talk.problem = 'Це зображення не відкривається. Збережи його як PNG або JPEG.';
+      }
+    }
+    renderShots();
+    sync();
   }
 
   /** Вправа, з якою щойно працювали, поки її видно; інакше та, до якої догорнули; інакше типове місце. */
@@ -112,24 +159,38 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   /* ---------- Розмова ---------- */
 
   async function send(text) {
+    await encoding;
     const question = text.trim();
     syncPlace();
     const t = talk;
-    if (!question || t.controller) return;
+    if (!(question || images.length) || t.controller) return;
+    const attached = images;
     t.controller = new AbortController();
     const { signal } = t.controller;
     touched = place; // поки вправу видно, прокрутка не відбирає її розмову
     const now = { about: place.about, state: place.state?.() ?? null };
     const last = t.thread.findLast((m) => m.role === 'user');
-    t.thread.push({ role: 'user', content: questionText(question, now, last), state: now.state });
+    t.thread.push({ role: 'user', content: messageContent(questionText(question || 'дивись зображення', now, last), attached), state: now.state });
     const request = { context: page.context(), messages: t.thread.map(({ role, content }) => ({ role, content })) };
     t.problem = null;
 
-    const asked = h('div', { class: 'chat-question' }, h('p', {}, question));
+    const asked = h(
+      'div',
+      { class: 'chat-question' },
+      // Місце під зображення відоме до того, як воно намалюється: розмова не стрибає.
+      attached.map((image, i) => {
+        const ratio = image.width / image.height;
+        const width = Math.min(image.width, Math.round(IMAGE_HEIGHT * ratio));
+        return h('img', { src: imageUrl(image), alt: `Зображення ${i + 1}`, style: `width: ${width}px; aspect-ratio: ${ratio}` });
+      }),
+      question ? h('p', {}, question) : null,
+    );
     const answer = h('div', { class: 'chat-answer prose' }, h('div', { class: 'result-pending' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Думаю'));
     t.log.querySelector('.chat-answer:last-child')?.style.removeProperty('min-height');
     t.log.append(asked, answer);
     input.value = '';
+    images = [];
+    renderShots();
     grow();
     sync();
     // Питання стає вгорі, відповідь друкується під ним: читати можна одразу, текст не тікає.
@@ -169,15 +230,19 @@ export function createAssistant({ btn, panel, main, onOpen }) {
       t.thread.pop();
       asked.remove();
       answer.remove();
-      t.unsent = question;
+      t.unsent = { text: question, images: attached };
     }
     if (place && t === talk) restoreUnsent();
     sync();
   }
 
   function restoreUnsent() {
-    if (talk.unsent && !input.value) input.value = talk.unsent;
-    talk.unsent = '';
+    if (talk.unsent && !input.value && !images.length) {
+      input.value = talk.unsent.text;
+      images = talk.unsent.images;
+      renderShots();
+    }
+    talk.unsent = null;
     grow();
   }
 
@@ -239,6 +304,15 @@ export function createAssistant({ btn, panel, main, onOpen }) {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
     e.preventDefault();
     send(input.value);
+  });
+  // Знімок вставляється в питання звідки завгодно, крім чужого поля чи редактора коду.
+  document.addEventListener('paste', (e) => {
+    const other = e.target.closest?.('input, textarea, [contenteditable="true"]');
+    const files = panel.hidden || (other && other !== input) ? [] : pastedImages(e);
+    if (!files.length) return;
+    e.preventDefault();
+    input.focus();
+    encoding = encoding.then(() => addImages(files));
   });
   // У редакторі Ctrl+I сам по собі виділяє шматок коду.
   onShortcut('KeyI', () => {
