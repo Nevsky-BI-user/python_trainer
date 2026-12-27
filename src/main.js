@@ -6,12 +6,14 @@ import './styles.css';
 import { modules, levels } from './content/index.js';
 import { courseContext } from './core/assistant.js';
 import { buildCatalog } from './core/catalog.js';
+import { mirrorProgress } from './core/mirror.js';
 import { createStore } from './core/store.js';
 import { createRunner } from './runtime/client.js';
 import { createAssistant } from './ui/assistant.js';
 import { createFunctions } from './ui/functions.js';
 import { h, visit } from './ui/dom.js';
 import { icon } from './ui/icons.js';
+import { LOCAL } from './ui/local.js';
 import { reloadOnUpdate } from './ui/reload.js';
 import { parseHash } from './ui/router.js';
 import { createSidebar } from './ui/sidebar.js';
@@ -216,3 +218,4 @@ document.addEventListener('keydown', (e) => {
 
 route();
 reloadOnUpdate();
+if (LOCAL) mirrorProgress(store);

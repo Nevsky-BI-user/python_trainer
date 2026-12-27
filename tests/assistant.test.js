@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHandler } from '../scripts/assistant/server.mjs';
 import { MODEL } from '../scripts/assistant/config.mjs';
-import { ask, assistantReady, courseContext, describeAttempt, exerciseAbout, lessonContext, questionText, stepAbout, taskContext } from '../src/core/assistant.js';
+import { ask, assistantReady, courseContext, describeAttempt, exerciseAbout, lessonContext, messageContent, questionText, stepAbout, taskContext } from '../src/core/assistant.js';
 import { parseInline, parseMarkdown } from '../src/core/markdown.js';
 import { buildCatalog } from '../src/core/catalog.js';
 import { loadContent } from '../scripts/lib/load-content.mjs';
@@ -90,6 +90,22 @@ describe('сервер асистента', () => {
     expect(body.system.at(-1).text).toContain('Урок 1.1');
   });
 
+  it('зображення йдуть у Claude API перед текстом, чужі поля й формати відхиляються', async () => {
+    reply = answer(['Бачу таблицю']);
+    const image = { type: 'image/png', data: 'iVBORw0KGgo=' };
+    const content = messageContent('Питання: що тут?', [image]);
+    await chat({ ...talk, messages: [{ role: 'user', content }] });
+    expect(requests[0].body.messages).toEqual([
+      { role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: image.data } }, { type: 'text', text: 'Питання: що тут?' }] },
+    ]);
+    const bad = (block) => chat({ ...talk, messages: [{ role: 'user', content: [block] }] });
+    await expect(bad({ type: 'image', source: { type: 'url', url: 'https://example.com/a.png' } })).rejects.toThrow('пошкоджено');
+    await expect(bad({ type: 'image', source: { type: 'base64', media_type: 'image/bmp', data: 'AA==' } })).rejects.toThrow('пошкоджено');
+    await expect(bad({ type: 'document' })).rejects.toThrow('пошкоджено');
+    await expect(chat({ ...talk, messages: [{ role: 'user', content: [] }] })).rejects.toThrow('пошкоджено');
+    expect(requests).toHaveLength(1);
+  });
+
   it.each([
     [401, 'authentication_error', 'invalid x-api-key', 'не приймає ключ'],
     [400, 'invalid_request_error', 'Your credit balance is too low', 'закінчились кошти'],
@@ -158,6 +174,13 @@ describe('контекст асистента', () => {
     expect(edited).toContain('НОВИЙ');
     expect(edited).not.toContain('УМОВА');
     expect(questionText('що таке цикл?', {})).toBe('що таке цикл?');
+  });
+
+  it('без зображень повідомлення лишається текстом, кілька зображень підписано номерами', () => {
+    const image = (data) => ({ type: 'image/png', data });
+    expect(messageContent('чому?')).toBe('чому?');
+    const blocks = messageContent('чим різняться?', [image('AA=='), image('BB==')]);
+    expect(blocks.map((b) => b.text ?? b.source.data)).toEqual(['Зображення 1:', 'AA==', 'Зображення 2:', 'BB==', 'чим різняться?']);
   });
 });
 

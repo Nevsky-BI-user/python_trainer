@@ -26,6 +26,7 @@ export function createStore(storage = safeStorage()) {
   let state = load();
   let timer = null;
   const listeners = new Set();
+  let onSave = null;
 
   function load() {
     try {
@@ -43,6 +44,7 @@ export function createStore(storage = safeStorage()) {
     } catch {
       /* сховище недоступне або переповнене */
     }
+    onSave?.();
   }
 
   function persistSoon() {
@@ -100,6 +102,10 @@ export function createStore(storage = safeStorage()) {
     flush() {
       clearTimeout(timer);
       persist();
+    },
+    /** fn після кожного збереження, і коду теж; subscribe сповіщає лише про зараховане. */
+    onSave(fn) {
+      onSave = fn;
     },
     subscribe(fn) {
       listeners.add(fn);

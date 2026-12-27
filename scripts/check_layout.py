@@ -1017,6 +1017,7 @@ def assistant_panel(page, w):
         {'checks': 10, 'problems': page.evaluate(PANEL, w >= WIDE)},
         probe(page, 'edges', '.chat-foot', 'both'),
         probe(page, 'row', '.chat-form', ':scope > *', ['top', 'height']),
+        probe(page, 'row', '.chat-shots', ':scope > *', ['top', 'height']),
         probe(page, 'row', '#assistant .panel-head', ':scope > *', ['center']),
         probe(page, 'overflow'),
         probe(page, 'needless'),
@@ -1233,6 +1234,96 @@ def check_talk(rep, browser, base, w, lesson, task, errors):
         ctx.close()
 
 
+PASTE = """async ([sel, width, height, text]) => {
+  const canvas = new OffscreenCanvas(width, height), draw = canvas.getContext('2d');
+  draw.fillStyle = '#fff';
+  draw.fillRect(0, 0, width, height);
+  draw.fillStyle = '#1a4';
+  draw.fillRect(0, 0, width / 2, height / 2);
+  const data = new DataTransfer();
+  data.items.add(new File([await canvas.convertToBlob()], 'image.png', { type: 'image/png' }));
+  if (text) data.setData('text/plain', text);
+  document.querySelector(sel).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+}"""
+
+
+def paste_image(page, sel='.chat-input', width=3000, height=1500, text=''):
+    """Подія вставки зі своїм вмістом: системного буфера обміну перевірка не чіпає."""
+    page.evaluate(PASTE, [sel, width, height, text])
+    page.wait_for_timeout(350)
+
+
+def pasted_panel(page, w):
+    mouse_click(page, '#chat-btn')
+    for _ in range(3):
+        paste_image(page, width=300, height=200)
+    return assistant_panel(page, w)
+
+
+def check_images(rep, browser, base, w, lesson, errors):
+    """Знімок екрана в питанні: вставити, прибрати, надіслати, повернути в поле без відповіді."""
+    sent = []
+    ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
+    fake_assistant(ctx, sent)
+    try:
+        page = open_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
+        shots, field, note = page.locator('.chat-shot'), page.locator('.chat-input'), page.locator('.chat-note')
+        paste_image(page, 'body')
+        mouse_click(page, '#chat-btn')
+        seen = [('панель закрита: вставка не для асистента', shots.count(), 0)]
+        paste_image(page, '.card.exercise .cm-content')
+        seen.append(('у редакторі коду: теж ні', shots.count(), 0))
+        paste_image(page, text='Київ\t120')
+        seen.append(('клітинки Excel вставляються текстом', shots.count(), 0))
+        page.evaluate('document.activeElement.blur()')
+        paste_image(page, 'body')
+        seen += [('знімок над полем', shots.count(), 1), ('фокус у полі', page.evaluate('document.activeElement.className'), 'chat-input')]
+        rep.expect(f'{w} зображення: куди вставляється', seen)
+        for _ in range(5):
+            paste_image(page, width=200, height=700)
+        rep.expect(f'{w} зображення: не більше пʼяти', [('знімків', shots.count(), 5), ('примітка', 'можна додати 5' in note.inner_text(), True)])
+        rep.add(f'{w} зображення: панель зі знімками', assistant_panel(page, w))
+        shot_view(page, f'{w}-chat-images')
+        for _ in range(3):
+            shots.last.get_by_role('button').click()
+        rep.expect(f'{w} зображення: зайві прибрано', [('знімків', shots.count(), 2), ('примітка', note.is_visible(), False)])
+        field.fill('що тут?')
+        field.press('Enter')
+        page.locator('.chat-answer .code-static').wait_for()
+        content = sent[-1]['messages'][-1]['content']
+        size = page.evaluate("""async ({ media_type, data }) => {
+          const img = await createImageBitmap(await (await fetch(`data:${media_type};base64,${data}`)).blob());
+          return [img.width, img.height];
+        }""", content[1]['source'])
+        rep.expect(f'{w} зображення: у запиті', [
+            ('блоки', [b['type'] for b in content], ['text', 'image', 'text', 'image', 'text']),
+            ('підписи', [content[0]['text'], content[2]['text']], ['Зображення 1:', 'Зображення 2:']),
+            ('питання наприкінці', content[-1]['text'].endswith('Питання: що тут?'), True),
+            ('великий знімок зменшено', size, [2000, 1000]),
+            ('над полем порожньо', page.locator('.chat-shots').is_visible(), False),
+            ('знімки в розмові', page.locator('.chat-question img').count(), 2),
+            ('видно намальованими', page.evaluate("[...document.querySelectorAll('.chat-question img')].every((i) => i.naturalWidth > 0 && i.offsetHeight > 0 && i.offsetHeight <= 181)"), True),
+            ('питання зверху', page.evaluate("Math.abs(document.querySelector('.chat-question').getBoundingClientRect().top - document.querySelector('.chat-log').getBoundingClientRect().top - 14) <= 2"), True),
+        ])
+        rep.add(f'{w} зображення: панель з розмовою', assistant_panel(page, w))
+        shot_view(page, f'{w}-chat-images-sent')
+
+        ctx.unroute('**/api/assistant')
+        fake_assistant(ctx, sent, error='Немає звʼязку.')
+        paste_image(page, width=300, height=200)
+        field.press('Enter')
+        note.wait_for()
+        page.wait_for_timeout(100)
+        rep.expect(f'{w} зображення: без тексту і без відповіді', [
+            ('питання є і без тексту', sent[-1]['messages'][-1]['content'][-1]['text'].endswith('Питання: дивись зображення'), True),
+            ('знімок повернувся в поле', (shots.count(), field.input_value()), (1, '')),
+            ('у розмові лише попереднє', page.locator('.chat-question').count(), 1),
+        ])
+        page.close()
+    finally:
+        ctx.close()
+
+
 def check_sandbox_talk(rep, browser, base, w, lesson, errors):
     """Пісочниця: інший приклад відкривається з порожнім чатом, той самий зі своєю розмовою."""
     ctx = browser.new_context(viewport={'width': w, 'height': 900}, reduced_motion='reduce', color_scheme='light', locale='uk-UA')
@@ -1340,6 +1431,28 @@ def check_reload(rep, browser, base, lesson, errors):
             ('сторінка', after[0], before[0]),
             ('код учня', after[2], before[2]),
             ('місце на сторінці', abs(after[1] - before[1]) <= 2, True),
+        ])
+        page.close()
+    finally:
+        ctx.close()
+
+
+def check_progress(rep, browser, base, lesson, errors):
+    """Прогрес лягає у файл, з якого його читає Claude; щойно відкритий порожній браузер файла не чіпає."""
+    file = ROOT / '.local' / f'progress-{base.rstrip("/").rsplit(":", 1)[1]}.json'
+    file.unlink(missing_ok=True)
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce', locale='uk-UA')
+    try:
+        page, _ = open_help_page(ctx, base, f'/lesson/{lesson["id"]}', errors)
+        page.wait_for_timeout(700)
+        empty = file.exists()
+        typed(page, 'mine = 7')
+        page.wait_for_timeout(700)
+        saved = json.loads(file.read_text(encoding='utf-8')) if file.exists() else {}
+        rep.expect('Прогрес для Claude', [
+            ('порожній не записується', empty, False),
+            ('код учня у файлі', list(saved.get('code', {}).values()), ['mine = 7']),
+            ('відкрита сторінка', saved.get('last'), f'#/lesson/{lesson["id"]}'),
         ])
         page.close()
     finally:
@@ -1741,6 +1854,8 @@ def check_canaries(rep, browser, base, lesson, task, practice_lesson):
             ('заголовок налазить на стан Python', '.topbar-slot .ex-strip { min-width: 900px }', lambda p: heads(p, w, [lesson_route])),
             ('поле питання зсунуто', '.chat-form { margin-left: 4px }', chat),
             ('кнопка асистента нижча', '.chat-form .btn { height: 30px }', chat),
+            ('вставлений знімок нижче за сусідні', '.chat-shot:nth-child(2) { margin-top: 4px }', lambda p: pasted_panel(p, w)),
+            ('вставлені знімки зсунуто', '.chat-shots { margin-left: 4px }', lambda p: pasted_panel(p, w)),
             ('панель поверх тексту', '.panel-open .app { grid-template-columns: var(--sidebar-w) minmax(0, 1fr) 0 } .panel { margin-left: -340px }', chat),
             ('рядок стрибає з панеллю', 'body { --test: 1 }', lambda p: (p.evaluate('window.scrollBy = () => {}'), reading_stays(p, 900))[1]),
             ('дії вправи у два ряди', '.actions .btn { min-width: 200px }', one_row),
@@ -2054,6 +2169,7 @@ def main():
                 if want('lesson'):
                     check_edges(rep, browser, base, lesson, errors)
                     check_reload(rep, browser, base, lesson, errors)
+                    check_progress(rep, browser, base, lesson, errors)
                 if want('head'):
                     print('Заголовки', flush=True)
                     check_head(rep, browser, base, data, errors)
@@ -2062,6 +2178,8 @@ def main():
                     check_chat(rep, browser, base, (WIDE, 1440, 1680, 1920, 1100, 390), lesson, task, errors)
                     check_talk(rep, browser, base, 1440, lesson, task, errors)
                     check_sandbox_talk(rep, browser, base, 1440, lesson, errors)
+                    for w in (WIDE, 1440):
+                        check_images(rep, browser, base, w, lesson, errors)
                     check_online(rep, browser, lesson, errors)
                 if want('functions'):
                     print('Перелік функцій', flush=True)

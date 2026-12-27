@@ -97,7 +97,7 @@ export function describeAttempt({ code: current, last = null }) {
     result.stdout && `Вивід:\n${clip(result.stdout)}`,
     result.error && `Помилка:\n${clip(result.error)}`,
     result.stderr?.trim() && `Попередження:\n${clip(result.stderr)}`,
-    result.images?.length && `Намальовано графіків: ${result.images.length} (зображення ти не бачиш).`,
+    result.images?.length && `Намальовано графіків: ${result.images.length} (самих зображень тут немає; потрібен графік: попроси вставити його знімок у питання).`,
     !result.stdout && !result.error && !result.images?.length && 'Вивід порожній.',
   );
 }
@@ -116,6 +116,21 @@ export function questionText(question, { about = null, state = null }, last = nu
   const where = last ? null : about;
   const now = state && last?.state === state ? 'Екран, код і результат ті самі, що й у минулому питанні.' : state;
   return where || now ? join(where, now, `Питання: ${question}`) : question;
+}
+
+/**
+ * Вміст повідомлення для Claude API: текст, а з вставленими зображеннями блоки, зображення перед текстом.
+ * images: [{ type: 'image/png', data: base64 }]; кілька зображень підписано номерами, щоб про них можна було питати.
+ */
+export function messageContent(text, images = []) {
+  if (!images.length) return text;
+  return [
+    ...images.flatMap(({ type, data }, i) => [
+      ...(images.length > 1 ? [{ type: 'text', text: `Зображення ${i + 1}:` }] : []),
+      { type: 'image', source: { type: 'base64', media_type: type, data } },
+    ]),
+    { type: 'text', text },
+  ];
 }
 
 /* ---------- Сервер ---------- */
