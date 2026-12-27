@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadContent } from '../scripts/lib/load-content.mjs';
 import { readProgress } from '../scripts/progress/file.mjs';
-import { openProgress, overview, work } from '../scripts/progress/report.mjs';
+import { openProgress, overview, share, work } from '../scripts/progress/report.mjs';
 import { createProgressHandler } from '../scripts/progress/server.mjs';
 import { mirrorProgress } from '../src/core/mirror.js';
 import { createStore } from '../src/core/store.js';
@@ -103,12 +103,22 @@ describe('що бачить Claude', () => {
     const text = overview(progress);
     const { catalog } = progress;
     const { exercises, steps } = catalog.totals(() => false);
-    expect(text).toContain(`зараховано 1 з ${exercises.total}`);
-    expect(text).toContain(`Кроки задач практикуму: 0 з ${steps.total}`);
+    expect(text).toContain(`Зараховано разом: ${share({ done: 1, total: exercises.total + steps.total })}.`);
+    expect(text).toContain(`Вправи уроків: ${share({ done: 1, total: exercises.total })}. Кроки задач практикуму: 0 з ${steps.total} (0 %)`);
     expect(text).toContain(`Відкрита сторінка: урок 1.1 «${lesson.title}» (${lesson.id})`);
-    expect(text).toContain(`Перше незараховане на шляху: ${lesson.id}/e2.`);
-    expect(text).toContain(`Розпочато, ще не зараховано: ${lesson.id}/e2.`);
+    expect(text).toContain(`Перше незараховане на шляху: урок 1.1 «${lesson.title}» (${lesson.id}), вправа 2 (${lesson.id}/e2).`);
+    expect(text).toContain(`Розпочато, ще не зараховано: урок 1.1 «${lesson.title}» (${lesson.id}), вправа 2 (${lesson.id}/e2).`);
     expect(text.match(/^- /gm)).toHaveLength(catalog.lessons.length + catalog.tasks.length);
+  });
+
+  it('відсоток з одним знаком; модулі й рівні разом дають підсумок, рядки уроків дають свій модуль', () => {
+    expect([share({ done: 64, total: 271 }), share({ done: 23, total: 23 }), share({ done: 0, total: 19 })]).toEqual(['64 з 271 (23,6 %)', '23 з 23 (100 %)', '0 з 19 (0 %)']);
+    const text = overview(progress);
+    const pairs = (re) => [...text.matchAll(re)].map((m) => [Number(m[1]), Number(m[2])]);
+    const sum = (list) => list.reduce(([a, b], [x, y]) => [a + x, b + y], [0, 0]);
+    const total = pairs(/^Зараховано разом: (\d+) з (\d+)/gm)[0];
+    expect(sum(pairs(/^(?:Модуль|Практикум).*: (\d+) з (\d+) \(/gm))).toEqual(total);
+    expect(sum(pairs(/^- .*: (\d+) з (\d+)$/gm))).toEqual(total);
   });
 
   it('без коду місця показує відкритий урок: умови, стан і код учня', () => {
@@ -181,7 +191,7 @@ describe('MCP-сервер', () => {
   it('каже, що прогресу ще немає, а після запису читає свіжий файл', async () => {
     expect((await call('get_progress')).content[0].text).toContain('Прогресу ще немає');
     writeFileSync(file, JSON.stringify(saved(sample())));
-    expect((await call('get_progress')).content[0].text).toContain('зараховано 1 з');
+    expect((await call('get_progress')).content[0].text).toContain('Зараховано разом: 1 з');
     expect((await call('get_work')).content[0].text).toContain('x = 42');
     const before = readFileSync(file, 'utf8');
     expect(await call('get_work', { place: 'l99-9' })).toMatchObject({ isError: true });
