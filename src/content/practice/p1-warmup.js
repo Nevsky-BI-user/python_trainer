@@ -542,7 +542,7 @@ JOURNAL = [
 for row in JOURNAL:
     op, item, qty = row.split(";")
 `,
-          hint: 'Кількість у журналі рядок: потрібен int. Для списання бери число з мінусом. У форматі цілого числа є прапорець +, що завжди показує знак.',
+          hint: 'Кількість у журналі рядок: потрібен int. Для списання бери число з мінусом. Формат + після двокрапки показує знак завжди, і плюс теж.',
           solution: `delta = {}
 for row in JOURNAL:
     op, item, qty = row.split(";")
@@ -552,7 +552,7 @@ for row in JOURNAL:
     delta[item] = delta.get(item, 0) + qty
 
 for item, d in delta.items():
-    print(f"{item}: {d:+d}")`,
+    print(f"{item}: {d:+}")`,
           expected: `Молоко 1 л: -19
 Кава зерно 1 кг: -6
 Стаканчик 250 мл: -80

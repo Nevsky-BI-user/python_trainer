@@ -44,7 +44,17 @@ const SYNTAX = [
   { name: 'зріз з кроком', used: /\[[^\][:]*:[^\][:]*:[^\][:]*\]/, told: /\[[^\][]*:[^\][]*:[^\][]*\]/ },
   { name: 'зріз', used: /\w\[[^\][,{}]*:[^\][,{}]*\]/, told: /зріз/i },
   { name: 'f-рядок', used: /\bf["']/, told: /f-рядок/i },
-  { name: 'формат після двокрапки', used: /\bf["'][^"'\n]*\{[^}\n]*:[^}\n]*\}/, told: /формат/i },
+  { name: 'формат .2f', used: /\bf["'].*\{[^{}\n]*:[^{}\n]*\.2f\}/, told: /\{[^{}\n]*:[^{}\n]*\.2f\}/ },
+  { name: 'формат з іншою кількістю знаків', used: /\bf["'].*\{[^{}\n]*:[^{}\n]*\.[013-9]f\}/, told: /<code>\.1f<\/code>.*<code>\.0f<\/code>/ },
+  { name: 'формат з комою між тисячами', used: /\bf["'].*\{[^{}\n]*:[^{}\n ]*,[^{}\n ]*\}/, told: /\{[^{}\n]*:,\}/ },
+  { name: 'формат зі знаком +', used: /\bf["'].*\{[^{}\n]*:[^{}\n ]*\+[^{}\n ]*\}/, told: /\{[^{}\n]*:\+\}/ },
+  { name: 'формат у відсотках', used: /\bf["'].*\{[^{}\n]*:[^{}\n ]*%\}/, told: /\{[^{}\n]*:\.1%\}/ },
+  { name: 'формат з нулями спереду', used: /\bf["'].*\{[^{}\n]*:0\d+d?\}/, told: /\{?[^{}\n]*:0\d+d?\}/ },
+  { name: 'поле ліворуч', used: /\bf["'].*\{[^{}\n]*:<\d/, told: /\{[^{}\n]*:(&lt;|<)\d/ },
+  { name: 'поле праворуч', used: /\bf["'].*\{[^{}\n]*:>\d/, told: /\{[^{}\n]*:(&gt;|>)\d/ },
+  { name: 'склеювання тексту плюсом', used: /["'] \+ [\w"']|[\w)] \+ ["']/, told: /" \+ / },
+  { name: 'повтор тексту', used: /["'] \* \w/, told: /" \* \d/ },
+  { name: 'новий рядок у тексті', used: /["'][^"'\n]*\\n[^"'\n]*["']/, told: /<code>\\n<\/code>/ },
   { name: 'умова в один рядок', used: /\S.* if .+ else /, told: / if .+ else / },
   { name: 'if', used: /^\s*if /m, told: /<code>if/ },
   { name: 'for', used: /^\s*for /m, told: /\bfor [\w, ]+ in / },
@@ -80,7 +90,7 @@ describe('теорія пояснює записи мови до того, як 
 // Тема -> урок, де її пояснено. До нього її немає ніде: ні в коді, ні в тексті, ні в малюнках.
 const TOPICS = [
   { name: 'списки', home: 'l2-1', seen: /(?<!\p{L})спис(ок|к)|(^|[=(,:]\s*)\[|\.(split|join|append)\(/imu },
-  { name: 'словники', home: 'l2-2', seen: /(?<!\p{L})словник|\{["'][^"'}]*["']\s*:/iu },
+  { name: 'словники', home: 'l2-2', seen: /(?<!\p{L})словник|\{["'][^"'}]*["']\s*:(?![<>])/iu },
   { name: 'кортежі', home: 'l2-3', seen: /(?<!\p{L})кортеж/iu },
   { name: 'множини', home: 'l2-3', seen: /(?<!\p{L})множин|\bset\(/iu },
   { name: 'if в один рядок', home: 'l1-4', seen: /\bif\b.*\belse\b/ },
@@ -103,7 +113,7 @@ const TOPICS = [
 describe('тема не з\'являється до уроку, який її пояснює', () => {
   const lessons = modules.flatMap((m) => m.lessons);
   const place = (id) => lessons.findIndex((l) => l.id === id);
-  const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const plain = (html) => html.replace(/<\/?[a-z][^>]*>/gi, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
   it('кожна тема має свій урок', () => {
     expect(TOPICS.filter((t) => place(t.home) < 0).map((t) => t.name)).toEqual([]);
