@@ -865,14 +865,18 @@ checks = pd.Series([120, 480, 500, 950, 1800, 2300, 4100, 650])
 q = pd.qcut(checks, q=4, labels=["Q1", "Q2", "Q3", "Q4"])
 print(q.value_counts(sort=False))
 print()
-print(pd.qcut(checks, q=4).cat.categories)`,
+print(pd.qcut(checks, q=4).value_counts(sort=False))`,
           output: `Q1    2
 Q2    2
 Q3    2
 Q4    2
 Name: count, dtype: int64
 
-IntervalIndex([(119.999, 495.0], (495.0, 800.0], (800.0, 1925.0], (1925.0, 4100.0]], dtype='interval[float64, right]')`,
+(119.999, 495.0]    2
+(495.0, 800.0]      2
+(800.0, 1925.0]     2
+(1925.0, 4100.0]    2
+Name: count, dtype: int64`,
         },
         {
           code: `import pandas as pd

@@ -15,7 +15,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // TRAINER_PORT лише для перевірки самого запуску поруч із працюючим тренажером.
 const PORT = Number(process.env.TRAINER_PORT) || 5317;
 const APP_URL = `http://localhost:${PORT}/`;
-const SOURCES = ['src', 'index.html', 'vite.config.js', 'package-lock.json'];
+const SOURCES = ['src', 'scripts/lib', 'index.html', 'vite.config.js', 'package-lock.json'];
 // Те, що сервер читає один раз на старті: після зміни допоможе лише новий процес.
 const SERVER_SOURCES = ['scripts/start.mjs', 'scripts/assistant', 'vite.config.js', 'package-lock.json'];
 const STARTED = Date.now();

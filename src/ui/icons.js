@@ -20,6 +20,7 @@ const PATHS = {
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
   database: '<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
   chat: '<path d="M4 5.5h16v11H11l-4.5 3.8v-3.8H4z"/><path d="M8 9.5h8M8 12.8h5"/>',
+  func: '<path d="M15.5 5.2c-2.6-1.3-4.3-.2-4.8 2.6l-1.6 9c-.5 2.6-2 3.6-4.3 2.6"/><path d="M7 10.5h6.5"/><path d="M15.5 13l4 5M19.5 13l-4 5"/>',
   send: '<path d="M12 19V5.5M6 11l6-6 6 6"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',
   steps: '<path d="M4 6h9M4 12h13M4 18h6"/><path d="M15 15.5l4.5 2.8-4.5 2.8z"/>',

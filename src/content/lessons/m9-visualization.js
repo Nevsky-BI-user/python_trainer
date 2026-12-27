@@ -478,7 +478,7 @@ expect([t.get_text() for t in legend.get_texts()] == ["Центр", "Вокза�
       id: 'l9-3',
       title: 'Кілька графіків і оформлення',
       intro: 'Два графіки поруч легше порівняти, ніж шукати їх на різних сторінках. Тут навчишся малювати кілька на одній картинці і підписувати так, щоб людина зрозуміла їх без тебе.',
-      theory: `<p>Команда <code>fig, axes = plt.subplots(1, 2, figsize=(10, 4))</code> готує картинку з двома місцями: 1 рядок, 2 графіки в ньому. <code>fig</code> це вся картинка, <code>axes[0]</code> перше місце, <code>axes[1]</code> друге. Малюють на кожному окремо: <code>axes[0].plot(...)</code>, <code>axes[1].bar(...)</code>. Підписи тут починаються з <code>set_</code>: <code>ax.set_title</code>, <code>ax.set_xlabel</code>, <code>ax.set_ylabel</code>.</p>
+      theory: `<p>Команда <code>fig, axes = plt.subplots(1, 2, figsize=(10, 4))</code> готує картинку з двома місцями: 1 рядок, 2 графіки в ньому. <code>fig</code> це вся картинка, <code>axes[0]</code> перше місце, <code>axes[1]</code> друге. Малюють на кожному окремо: <code>axes[0].plot(...)</code>, <code>axes[1].bar(...)</code>. Місць більше, скажімо 2 на 2, бери їх по черзі в циклі: <code>for ax in axes.flat:</code>. Підписи тут починаються з <code>set_</code>: <code>ax.set_title</code>, <code>ax.set_xlabel</code>, <code>ax.set_ylabel</code>.</p>
 <p>Якщо на графіку дві лінії, треба сказати, де яка. Кожній дають назву, <code>label="План"</code>, а <code>ax.legend()</code> показує ці назви. Для однієї лінії досить заголовка. <code>ax.grid(axis="y", alpha=0.3)</code> додає бліді горизонтальні лінії, по них легше побачити значення.</p>
 <figure data-visual="anatomy"></figure>
 <p><code>ax.bar_label(ax.containers[0])</code> пише число над кожним стовпцем. Це зручно, коли стовпців небагато.</p>
@@ -531,9 +531,8 @@ bars = ax.bar(cities, sales)
 ax.bar_label(bars)
 ax.grid(axis="y", alpha=0.3)
 ax.set_title("Продажі за містами, тис. грн")
-plt.show()
-print(len(ax.texts))`,
-          output: `4`,
+plt.show()`,
+          output: ``,
           images: true,
         },
         {
@@ -568,9 +567,8 @@ ax2.plot(months, margin, color="darkred", marker="o", label="Маржа")
 ax2.set_ylabel("Маржа, %")
 ax.set_title("Виручка і маржа")
 fig.tight_layout()
-plt.show()
-print(len(fig.axes))`,
-          output: `2`,
+plt.show()`,
+          output: ``,
           images: true,
         },
       ],
@@ -853,9 +851,8 @@ fig, axes = plt.subplots(1, 2, figsize=(9, 3.5))
 df.plot(ax=axes[0], title="План і факт, тис. грн")
 (df["fact"] - df["plan"]).plot(kind="bar", ax=axes[1], title="Відхилення, тис. грн", rot=0)
 fig.tight_layout()
-plt.show()
-print(len(fig.axes))`,
-          output: `2`,
+plt.show()`,
+          output: ``,
           images: true,
         },
       ],

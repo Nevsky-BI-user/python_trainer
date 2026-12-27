@@ -11,7 +11,7 @@
   --page-w: 920px;
   --main-pad: clamp(16px, 4vw, 56px);
   --sig-h: 34px;
-  --chat-w: 0px;
+  --side-w: 0px;
   --radius: 14px;
   --radius-s: 10px;
   --cell: 24px;
@@ -790,7 +790,7 @@ img {
 .topbar-slot {
   flex: 1;
   min-width: 0;
-  margin-left: max(var(--main-pad), (100% + 36px - var(--sidebar-w) - var(--chat-w) - var(--page-w)) / 2);
+  margin-left: max(var(--main-pad), (100% + 36px - var(--sidebar-w) - var(--side-w) - var(--page-w)) / 2);
 }
 
 .topbar-slot > .page-head {
@@ -1602,11 +1602,11 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
   cursor: help;
 }
 
-/* ---------- Асистент ---------- */
+/* ---------- Бічна панель: асистент або функції ---------- */
 
 /* Від 1280 px стовпчик поруч із текстом: сторінка посувається, а не ховається під ним.
    Вужче місця на обох немає, тому панель лягає поверх правого краю, на телефоні на всю ширину. */
-.chat {
+.panel {
   position: fixed;
   top: var(--topbar-h);
   right: 0;
@@ -1621,16 +1621,16 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
 }
 
 @media (min-width: 1280px) {
-  :root.chat-open {
-    --chat-w: clamp(340px, 24vw, 420px);
+  :root.panel-open {
+    --side-w: clamp(340px, 24vw, 420px);
     --main-pad: 24px;
   }
 
-  .chat-open .app {
-    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--chat-w);
+  .panel-open .app {
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--side-w);
   }
 
-  .chat {
+  .panel {
     position: sticky;
     right: auto;
     bottom: auto;
@@ -1641,20 +1641,20 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
   }
 }
 
-#chat-btn {
+.panel-btn {
   flex: none;
   height: 36px;
   padding: 0 12px;
   font-size: 13px;
 }
 
-#chat-btn.is-on {
+.panel-btn.is-on {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-.chat-head {
+.panel-head {
   display: flex;
   flex: none;
   align-items: center;
@@ -1663,12 +1663,124 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
   border-bottom: 1px solid var(--line);
 }
 
-.chat-title {
+.panel-title {
   flex: 1;
   min-width: 0;
   margin: 0;
   font: 600 14px/1.3 var(--font-body);
 }
+
+/* Місце під тонку смугу (11 px) є завжди: з полем 5 px правий край вмісту збігається з полем панелі. */
+.panel-scroll {
+  position: relative;
+  min-height: 0;
+  padding: 14px 5px 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+/* Смуги панелі і сторінки стоять впритул: видно ту, над чиєю областю курсор. */
+@media (hover: hover) {
+  .panel:not(:hover) .panel-scroll:not(:focus-visible),
+  :root:has(.panel:hover) {
+    scrollbar-color: transparent transparent;
+  }
+
+  /* Колір смуги успадковується, а ховається лише смуга сторінки. */
+  body {
+    scrollbar-color: auto;
+  }
+}
+
+.panel-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---------- Функції сторінки ---------- */
+
+.fn-list {
+  flex: 1;
+}
+
+.fn-group {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font: 600 12.5px/1.4 var(--font-body);
+}
+
+.fn-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fn-rows + .fn-group {
+  margin-top: 16px;
+}
+
+.fn-rows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+/* Підсвічене поле рядка заходить у поле панелі: текст стоїть на одній лінії з заголовком. */
+.fn-row {
+  display: block;
+  min-width: 0;
+  margin-left: -8px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: 400 14px/1.45 var(--font-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button.fn-row {
+  cursor: pointer;
+}
+
+button.fn-row:hover {
+  background: var(--accent-soft);
+}
+
+.fn-name {
+  margin-right: 4px;
+  color: var(--ink);
+  font: 500 13px/1.45 var(--font-mono);
+}
+
+button > .fn-name {
+  color: var(--tk-prop);
+}
+
+.fn-example {
+  display: block;
+  color: var(--muted);
+  font: 400 12.5px/1.5 var(--font-mono);
+}
+
+.fn-home {
+  min-width: 5ch;
+  padding: 5px 0;
+  color: var(--muted);
+  font: 400 13px/1.55 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-decoration: none;
+}
+
+.fn-home:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* ---------- Асистент ---------- */
 
 .chat-slot {
   display: grid;
@@ -1686,35 +1798,10 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
 }
 
 .chat-log {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 10px;
-  min-height: 0;
-  padding: 14px 5px 14px 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  /* Місце під тонку смугу (11 px) є завжди: з полем 5 px правий край збігається з полем питання. */
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
-}
-
-/* Смуги розмови і сторінки стоять впритул: видно ту, над чиєю областю курсор. */
-@media (hover: hover) {
-  .chat:not(:hover) .chat-log:not(:focus-visible),
-  :root:has(.chat:hover) {
-    scrollbar-color: transparent transparent;
-  }
-
-  /* Колір смуги успадковується, а ховається лише смуга сторінки. */
-  body {
-    scrollbar-color: auto;
-  }
-}
-
-.chat-log:focus-visible {
-  outline-offset: -2px;
 }
 
 .chat-log > * {
@@ -3375,7 +3462,7 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
 
 .toasts {
   position: fixed;
-  right: calc(var(--chat-w) + 16px);
+  right: calc(var(--side-w) + 16px);
   bottom: 16px;
   z-index: 60;
   display: grid;
@@ -3490,26 +3577,48 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
 
 /* ---------- Ширини ---------- */
 
-/* Найдовша назва і сім вправ у шапці: спершу поступається підпис асистента, на 1280 ще й
-   підпис перед номерами і довгий стан Python (увесь текст у підказці). */
-@media (min-width: 1280px) and (max-width: 1599.98px), (max-width: 899.98px) {
-  #chat-btn {
+/* Найдовша назва і вісім вправ у шапці: спершу поступаються підписи двох панелей, далі підпис
+   перед номерами і довгий стан Python, на 1280 від стану лишається кружок (текст у підказці). */
+@media (min-width: 1280px) and (max-width: 1919.98px), (max-width: 899.98px) {
+  .panel-btn {
     width: 36px;
     padding: 0;
   }
 
-  #chat-btn > span:last-child {
+  .panel-btn > span:last-child {
     display: none;
   }
 }
 
-@media (min-width: 1280px) and (max-width: 1439.98px) {
+@media (min-width: 1280px) and (max-width: 1759.98px) {
   .py-status {
     max-width: 120px;
   }
 
   .topbar-slot .ex-label {
     display: none;
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1439.98px) {
+  .topbar {
+    gap: 8px;
+  }
+
+  /* Заголовок лишається на лінії тексту: його поле рахує проміжок 12 px. */
+  .brand {
+    margin-right: 4px;
+  }
+
+  .py-status {
+    justify-content: center;
+    gap: 0;
+    width: 36px;
+    padding: 0;
+  }
+
+  .py-text {
+    width: 0;
   }
 }
 
@@ -3534,7 +3643,7 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
     padding: 0 10px;
   }
 
-  .chat-open .ask-btn {
+  .panel-open .ask-btn {
     display: none;
   }
 
@@ -3583,7 +3692,7 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
     transform: rotate(90deg);
   }
 
-  .chat-open .actions .btn:not(.icon-only) .ico {
+  .panel-open .actions .btn:not(.icon-only) .ico {
     display: none;
   }
 }
@@ -3639,7 +3748,7 @@ body .cm-tooltip.cm-tooltip-autocomplete.suggest > ul > li[aria-selected] {
     padding: 0 10px;
   }
 
-  .topbar:has(#chat-btn:not([hidden])) .brand-text {
+  .topbar:has(.panel-btn:not([hidden])) .brand-text {
     display: none;
   }
 

@@ -16,7 +16,7 @@ export default {
 </ul>
 <figure data-visual="create"></figure>
 <p>Що можна спитати в масиву, без дужок: <code>arr.shape</code> скільки в ньому рядків і стовпців, <code>arr.dtype</code> якого типу числа. Звичайний список з нього робить <code>arr.tolist()</code>.</p>
-<p>Дія виконується з кожним числом окремо: <code>arr * 2</code>, <code>arr ** 2</code>, <code>arr + other</code>. Порівняння теж: <code>arr &gt; 20</code> дає <code>True</code> або <code>False</code> для кожного числа. А <code>arr[arr &gt; 20]</code> лишає тільки ті числа, де вийшло <code>True</code>.</p>
+<p>Дія виконується з кожним числом окремо: <code>arr * 2</code>, <code>arr ** 2</code>, <code>arr + other</code>. Порівняння теж: <code>arr &gt; 20</code> дає <code>True</code> або <code>False</code> для кожного числа. А <code>arr[arr &gt; 20]</code> лишає тільки ті числа, де вийшло <code>True</code>. Треба дві умови разом, постав між ними <code>&amp;</code>, а кожну візьми в дужки: <code>arr[(arr &gt; 10) &amp; (arr &lt; 30)]</code>.</p>
 <figure data-visual="elementwise"></figure>
 <p>Підсумки: <code>arr.sum()</code> сума, <code>arr.mean()</code> середнє, <code>arr.min()</code> і <code>arr.max()</code> найменше і найбільше. <code>arr.std()</code> стандартне відхилення: наскільки числа зазвичай далекі від середнього. <code>np.median(arr)</code> медіана: число посередині, якщо поставити всі від меншого до більшого.</p>
 <p>У тренажері тип цілих чисел буде <code>int32</code>, бо Python тут працює в браузері. На звичайному комп'ютері той самий код покаже <code>int64</code>.</p>`,

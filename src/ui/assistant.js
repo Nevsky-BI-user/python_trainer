@@ -6,6 +6,7 @@ import { fill, h, seenPart } from './dom.js';
 import { icon } from './icons.js';
 import { renderInline, renderMarkdown } from './markdown.js';
 import { button } from './parts.js';
+import { createSidePanel, onShortcut } from './side-panel.js';
 import { AssistantError, ask, assistantReady, questionText } from '../core/assistant.js';
 
 // На GitHub Pages сервера з ключем немає, тому немає і кнопок.
@@ -34,9 +35,8 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   let place = null; // місце, чия розмова зараз у відкритій панелі
   let touched = null; // вправа, до якої перейшли, де клацали чи писали
   let keyProblem = null;
-  let returnTo = null;
 
-  const title = h('h2', { class: 'chat-title' });
+  const title = h('h2', { class: 'panel-title' });
   const codeBtn = button('left', 'До коду', 'small ghost', { title: 'До коду (Ctrl+I)' });
   const clearBtn = button('reset', null, 'ghost icon-only', { title: 'Нова розмова', 'aria-label': 'Нова розмова' });
   const closeBtn = button('close', null, 'ghost icon-only', { title: 'Закрити (Esc)', 'aria-label': 'Закрити асистента' });
@@ -46,7 +46,7 @@ export function createAssistant({ btn, panel, main, onOpen }) {
   const sendBtn = h('button', { class: 'btn primary icon-only', type: 'submit' });
   const form = h('form', { class: 'chat-form' }, input, sendBtn);
   const slot = h('div', { class: 'chat-slot' });
-  panel.append(h('header', { class: 'chat-head' }, title, codeBtn, clearBtn, closeBtn), slot, h('div', { class: 'chat-foot' }, chips, note, form));
+  panel.append(h('header', { class: 'panel-head' }, title, codeBtn, clearBtn, closeBtn), slot, h('div', { class: 'chat-foot' }, chips, note, form));
   btn.append(icon('chat'), h('span', {}, 'Асистент'));
   btn.hidden = false;
 
@@ -54,7 +54,7 @@ export function createAssistant({ btn, panel, main, onOpen }) {
 
   function talkOf(id) {
     if (!talks.has(id)) {
-      const log = h('div', { class: 'chat-log', role: 'log', tabindex: '0', 'aria-label': 'Розмова з асистентом' });
+      const log = h('div', { class: 'chat-log panel-scroll', role: 'log', tabindex: '0', 'aria-label': 'Розмова з асистентом' });
       talks.set(id, { thread: [], log, controller: null, problem: null, unsent: '', top: 0 });
     }
     return talks.get(id);
@@ -192,59 +192,34 @@ export function createAssistant({ btn, panel, main, onOpen }) {
 
   /* ---------- Відкрити, закрити ---------- */
 
-  /** Поруч із панеллю текст вужчий і перетікає: рядок, який читали, лишається на місці. */
-  function keepReading(change) {
-    const { left, width } = main.getBoundingClientRect();
-    const from = document.querySelector('.topbar').getBoundingClientRect().bottom + 8;
-    let block = null;
-    for (let y = from; !block && window.scrollY > 0 && y < window.innerHeight; y += 16) {
-      block = document.elementFromPoint(left + width / 2, y)?.closest('.theory > *, .card > *, .page > *');
-    }
-    const before = block?.getBoundingClientRect().top;
-    change();
-    if (block) window.scrollBy(0, block.getBoundingClientRect().top - before);
-  }
-
-  function setOpen(open) {
-    if (open === !panel.hidden) return;
-    keepReading(() => {
-      panel.hidden = !open;
-      document.documentElement.classList.toggle('chat-open', open);
-    });
-    btn.setAttribute('aria-expanded', String(open));
-    btn.classList.toggle('is-on', open);
-    if (!open) return;
-    onOpen();
-    syncPlace();
-    checkKey();
-  }
+  const side = createSidePanel({
+    btn,
+    panel,
+    main,
+    onLeave: leave,
+    onOpen() {
+      onOpen();
+      syncPlace();
+      checkKey();
+    },
+  });
+  const { close } = side;
 
   function open() {
-    if (!panel.contains(document.activeElement)) returnTo = document.activeElement;
-    setOpen(true);
+    side.open();
     syncPlace();
     grow();
     input.focus({ preventScroll: true });
   }
 
-  function close() {
-    if (panel.hidden) return;
-    const back = panel.contains(document.activeElement) || document.activeElement === btn;
-    leave();
-    setOpen(false);
-    if (back) (returnTo?.isConnected && returnTo !== document.body ? returnTo : btn).focus({ preventScroll: true });
-  }
-
-  const toggle = () => (panel.hidden ? open() : close());
-
   /** Назад у редактор. Панель лишається, якщо стоїть поруч із кодом, а не поверх нього. */
   function backToCode() {
     const { toCode } = place;
-    if (getComputedStyle(panel).position === 'fixed') close();
+    if (side.covers()) close();
     toCode();
   }
 
-  btn.addEventListener('click', toggle);
+  btn.addEventListener('click', () => (panel.hidden ? open() : close()));
   codeBtn.addEventListener('click', backToCode);
   closeBtn.addEventListener('click', close);
   clearBtn.addEventListener('click', () => {
@@ -265,22 +240,12 @@ export function createAssistant({ btn, panel, main, onOpen }) {
     e.preventDefault();
     send(input.value);
   });
-  panel.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !e.isComposing) close();
+  // У редакторі Ctrl+I сам по собі виділяє шматок коду.
+  onShortcut('KeyI', () => {
+    if (panel.hidden || !panel.contains(document.activeElement)) open();
+    else if (place.toCode) backToCode();
+    else close();
   });
-  // Раніше за редактор: у ньому Ctrl+I виділяє шматок коду. code, а не key: розкладка може бути українська.
-  document.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.code !== 'KeyI' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || document.querySelector('dialog[open]')) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (panel.hidden || !panel.contains(document.activeElement)) open();
-      else if (place.toCode) backToCode();
-      else close();
-    },
-    true,
-  );
 
   const touch = (e) => {
     touched = page.places().find((p) => p.el?.contains(e.target)) ?? null;

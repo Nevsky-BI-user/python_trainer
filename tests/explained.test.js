@@ -1,31 +1,14 @@
 // Урок не вживає функцій, яких ще не пояснено: ім'я кожної функції з прикладів і еталонів
 // має бути в теорії цього або попереднього уроку. Так само записи мови: зріз, цикл, lambda.
 import { describe, expect, it } from 'vitest';
-import { pythonLanguage } from '@codemirror/lang-python';
 import { loadContent } from '../scripts/lib/load-content.mjs';
+import { NOTATIONS } from '../src/content/notations.js';
+import { usedNames } from './used-names.js';
 
 const { modules, levels } = await loadContent();
 const words = (html) => [...html.replace(/<[^>]+>/g, ' ').matchAll(/[A-Za-z_]\w*/g)].map(([word]) => word);
 
-/** Імена функцій, які код викликає, крім створених у ньому самому. */
-function calledNames(code) {
-  const called = new Set();
-  const own = new Set();
-  const text = (node) => code.slice(node.from, node.to);
-  pythonLanguage.parser.parse(code).iterate({
-    enter({ node }) {
-      if (node.name === 'CallExpression') {
-        const callee = node.firstChild;
-        const name = callee.name === 'MemberExpression' ? callee.lastChild : callee;
-        if (['VariableName', 'PropertyName'].includes(name.name)) called.add(text(name));
-      } else if (node.name === 'FunctionDefinition') own.add(text(node.getChild('VariableName')));
-      else if (node.name === 'LambdaExpression' && node.parent.name === 'AssignStatement') own.add(text(node.parent.firstChild));
-    },
-  });
-  return [...called].filter((name) => !own.has(name));
-}
-
-describe('теорія пояснює функції до того, як урок їх уживає', () => {
+describe('теорія пояснює функції і властивості до того, як урок їх уживає', () => {
   const explained = new Set();
   for (const module of modules) {
     for (const lesson of module.lessons) {
@@ -33,47 +16,11 @@ describe('теорія пояснює функції до того, як уро�
       const known = new Set(explained);
       it(`${lesson.id} ${lesson.title}`, () => {
         const code = [...lesson.examples.map((e) => e.code), ...lesson.exercises.map((e) => e.solution)];
-        expect(new Set(code.flatMap(calledNames).filter((name) => !known.has(name)))).toEqual(new Set());
+        expect(new Set(code.flatMap(usedNames).filter((name) => !known.has(name)))).toEqual(new Set());
       });
     }
   }
 });
-
-// Запис мови -> слово, яким теорія його пояснює.
-const SYNTAX = [
-  { name: 'зріз з кроком', used: /\[[^\][:]*:[^\][:]*:[^\][:]*\]/, told: /\[[^\][]*:[^\][]*:[^\][]*\]/ },
-  { name: 'зріз', used: /\w\[[^\][,{}]*:[^\][,{}]*\]/, told: /зріз/i },
-  { name: 'f-рядок', used: /\bf["']/, told: /f-рядок/i },
-  { name: 'формат .2f', used: /\bf["'].*\{[^{}\n]*:[^{}\n]*\.2f\}/, told: /\{[^{}\n]*:[^{}\n]*\.2f\}/ },
-  { name: 'формат з іншою кількістю знаків', used: /\bf["'].*\{[^{}\n]*:[^{}\n]*\.[013-9]f\}/, told: /<code>\.1f<\/code>.*<code>\.0f<\/code>/ },
-  { name: 'формат з комою між тисячами', used: /\bf["'].*\{[^{}\n]*:[^{}\n ]*,[^{}\n ]*\}/, told: /\{[^{}\n]*:,\}/ },
-  { name: 'формат зі знаком +', used: /\bf["'].*\{[^{}\n]*:[^{}\n ]*\+[^{}\n ]*\}/, told: /\{[^{}\n]*:\+\}/ },
-  { name: 'формат у відсотках', used: /\bf["'].*\{[^{}\n]*:[^{}\n ]*%\}/, told: /\{[^{}\n]*:\.1%\}/ },
-  { name: 'формат з нулями спереду', used: /\bf["'].*\{[^{}\n]*:0\d+d?\}/, told: /\{?[^{}\n]*:0\d+d?\}/ },
-  { name: 'поле ліворуч', used: /\bf["'].*\{[^{}\n]*:<\d/, told: /\{[^{}\n]*:(&lt;|<)\d/ },
-  { name: 'поле праворуч', used: /\bf["'].*\{[^{}\n]*:>\d/, told: /\{[^{}\n]*:(&gt;|>)\d/ },
-  { name: 'склеювання тексту плюсом', used: /["'] \+ [\w"']|[\w)] \+ ["']/, told: /" \+ / },
-  { name: 'повтор тексту', used: /["'] \* \w/, told: /" \* \d/ },
-  { name: 'новий рядок у тексті', used: /["'][^"'\n]*\\n[^"'\n]*["']/, told: /<code>\\n<\/code>/ },
-  { name: 'умова в один рядок', used: /\S.* if .+ else /, told: / if .+ else / },
-  { name: 'if', used: /^\s*if /m, told: /<code>if/ },
-  { name: 'for', used: /^\s*for /m, told: /\bfor [\w, ]+ in / },
-  { name: 'while', used: /^\s*while /m, told: /\bwhile\b/ },
-  { name: 'break', used: /^\s*break\b/m, told: /\bbreak\b/ },
-  { name: 'continue', used: /^\s*continue\b/m, told: /\bcontinue\b/ },
-  { name: '+=', used: /\+=/, told: /\+=/ },
-  { name: 'def', used: /^\s*def /m, told: /\bdef\b/ },
-  { name: 'lambda', used: /\blambda\b/, told: /\blambda\b/ },
-  { name: 'генератор списку', used: /\[[^\]\n]* for \w/, told: / for \w+ in .*\]/ },
-  { name: 'import', used: /^\s*(import|from) /m, told: /\bimport / },
-  { name: 'try', used: /^\s*try:/m, told: /\btry\b/ },
-  { name: 'assert', used: /^\s*assert /m, told: /\bassert\b/ },
-  { name: 'with', used: /^\s*with /m, told: /\bwith\b/ },
-  { name: 'маска з &', used: /\) & \(/, told: /&(amp;)?/ },
-  { name: 'r-рядок', used: /\br["']/, told: /\br"/ },
-  { name: '**', used: /\w \*\* \w/, told: /\*\*/ },
-  { name: '//', used: /\/\//, told: /\/\// },
-];
 
 describe('теорія пояснює записи мови до того, як урок їх уживає', () => {
   let theory = '';
@@ -82,7 +29,7 @@ describe('теорія пояснює записи мови до того, як 
     const known = theory;
     it(`${lesson.id} ${lesson.title}`, () => {
       const code = [...lesson.examples.map((e) => e.code), ...lesson.exercises.flatMap((e) => [e.solution, e.starter])].map((text) => text.replace(/#.*$/gm, '')).join('\n');
-      expect(SYNTAX.filter(({ used, told }) => used.test(code) && !told.test(known)).map(({ name }) => name)).toEqual([]);
+      expect(NOTATIONS.filter(({ used, told }) => used.test(code) && !told.test(known)).map(({ name }) => name)).toEqual([]);
     });
   }
 });
@@ -147,8 +94,8 @@ describe('задача практикуму вживає лише те, що п�
         const names = new Set(words(known));
         const own = task.steps.slice(0, i + 1).flatMap((s) => [...s.solution.matchAll(/^\s*def (\w+)|^(\w+) = lambda/gm)].map((m) => m[1] ?? m[2]));
         const code = [step.solution, step.starter].join('\n').replace(/#.*$/gm, '');
-        expect(calledNames(step.solution).filter((name) => !names.has(name) && !own.includes(name))).toEqual([]);
-        expect(SYNTAX.filter(({ used, told }) => used.test(code) && !told.test(known)).map(({ name }) => name)).toEqual([]);
+        expect(usedNames(step.solution).filter((name) => !names.has(name) && !own.includes(name))).toEqual([]);
+        expect(NOTATIONS.filter(({ used, told }) => used.test(code) && !told.test(known)).map(({ name }) => name)).toEqual([]);
       });
     });
   }
