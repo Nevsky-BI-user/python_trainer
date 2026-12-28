@@ -21,7 +21,8 @@
   * перелік функцій (functions): та сама панель, рядки в одній колонці, номери уроків в іншій,
     рядків стільки, скільки в переліку зі збірки, ім'я стає в редактор на місце курсора.
 Потім на одній ширині справжній Python: вправа, крок задачі з еталонами
-попередніх, графік matplotlib, пісочниця. Знімки сторінок: .local/layout/.
+попередніх, графік matplotlib, пісочниця; запасна адреса, коли основна не віддає Python (sources).
+Решта частин Python не завантажує. Знімки сторінок: .local/layout/.
 Код виходу 1, якщо знайдено хоч одну розбіжність.
 """
 
@@ -43,7 +44,7 @@ SHOTS = ROOT / '.local' / 'layout'
 TOL = 1.0
 # Найбільший проміжок між текстом найдовшої назви і числом: проміжок сітки 10 px плюс запас на ch і округлення.
 SLACK = 24
-PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'head', 'help', 'chat', 'functions', 'visuals', 'adaptive', 'mobile', 'canary', 'python', 'spark')
+PAGES = ('home', 'lesson', 'task', 'sandbox', 'notfound', 'head', 'help', 'chat', 'functions', 'visuals', 'adaptive', 'mobile', 'canary', 'python', 'sources', 'spark')
 WIDE = 1280  # від цієї ширини заголовок сторінки стоїть у шапці (main.js), а асистент поруч із текстом
 ADAPTIVE = (1100, 900, 768, 640)
 TEXT_LESSON = 'l1-2'  # урок, у переліку якого є і функції (print), і методи (.strip)
@@ -135,6 +136,21 @@ PROBE = r"""
         });
         checks += 1;
         if (out.length) problems.push(`вміст виходить за колонку сторінки: ${out.slice(0, 6).map(label).join(', ')}`);
+      }
+      return { checks, problems };
+    },
+
+    // Рядок тексту довший за свій блок: довге слово вилазить на поле картки чи за її межу.
+    spill(sel) {
+      const problems = [];
+      let checks = 0;
+      for (const el of document.querySelectorAll(sel)) {
+        const cs = getComputedStyle(el);
+        const texts = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.data.trim());
+        if (!texts.length || !shown(el) || cs.display.startsWith('inline') || cs.overflowX !== 'visible') continue;
+        checks += 1;
+        const by = f(Math.max(...texts.map((t) => textRect(t).right)) - contentBox(el).right);
+        if (by > T) problems.push(`${label(el)} «${el.textContent.trim().slice(0, 40)}»: текст ширший за блок на ${by}px`);
       }
       return { checks, problems };
     },
@@ -502,6 +518,29 @@ def probe(page, fn, *args):
     return page.evaluate(f'(a) => window.__probe.{fn}(...a)', list(args))
 
 
+# Частинам, що не запускають коду, Python не потрібен: замість завантаження з CDN на кожну сторінку
+# (сотні запитів поспіль, на які CDN відповідав відмовою) вони дістають заглушку з готовим станом.
+NO_PYTHON = """export const loadPyodide = async () => ({
+  FS: { mkdirTree() {}, writeFile() {} },
+  runPython: (code) => (code.includes('sys.version') ? '3.14.2' : () => { throw new Error('Python у цій частині перевірок вимкнено'); }),
+  loadPackagesFromImports: async () => {},
+});"""
+PYTHON_FILES = '**/pyodide/v*/full/**'
+
+
+def without_python(browser):
+    """Нові вікна браузера дістають заглушку. Повертає функцію, що вмикає справжній Python."""
+    real = browser.new_context
+
+    def new_context(**options):
+        ctx = real(**options)
+        ctx.route(PYTHON_FILES, lambda route: route.fulfill(content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'}, body=NO_PYTHON))
+        return ctx
+
+    browser.new_context = new_context
+    return lambda: setattr(browser, 'new_context', real)
+
+
 def open_page(ctx, base, route, errors):
     page = ctx.new_page()
     page.on('pageerror', lambda e: errors.append(f'{route}: {e}'))
@@ -642,6 +681,7 @@ def check_home(rep, ctx, base, w, data, errors):
     page = open_page(ctx, base, '/', errors)
     common_layout(rep, page, w, 'огляд')
     rep.add(f'{w} огляд: логотип', probe(page, 'logo'))
+    rep.add(f'{w} огляд: текст у межах блоків', probe(page, 'spill', '.main *'))
     rep.add(f'{w} огляд: секції в колонці', probe(page, 'edges', '.home-section', 'both'))
     rep.add(f'{w} огляд: перший екран з лівого краю', probe(page, 'edges', '.hero', 'left'))
     rep.add(f'{w} огляд: кнопки першого екрана', probe(page, 'row', '.hero-actions', '.btn', ['top', 'height']))
@@ -1811,6 +1851,7 @@ def check_canaries(rep, browser, base, lesson, task, practice_lesson):
         ('/', 'лічильник групи іншої ширини', '.side-group:nth-of-type(2) .side-count { min-width: 9ch }', 'columns', ['.side-summary', [['.side-title', 'both']]]),
         ('/', 'вміст ширший за колонку', '.hero-actions { min-width: 2600px }', 'overflow', []),
         (lesson_route, 'вміст обрізано контейнером', '.card.exercise .actions { overflow: hidden; min-width: 0 } .card.exercise .actions .btn.primary { min-width: 1400px }', 'overflow', []),
+        ('/', 'назва модуля ширша за картку', '.module-title { font-size: 16px }', 'spill', ['.main *']),
         ('/', 'логотип сплюснуто', '.brand-mark { height: 26px }', 'logo', []),
         ('/', 'кнопка теми не по центру шапки', '#theme-btn { margin-top: 8px }', 'row', ['.topbar', ':scope > *', ['center']]),
         (lesson_route, 'умова вправи зсунута', '.card.exercise .task-text { margin-left: 3px }', 'edges', ['.card.exercise', 'both']),
@@ -2080,6 +2121,47 @@ def start_preview(port):
     sys.exit('vite preview не відповів за 30 с')
 
 
+def check_sources(rep, browser, base):
+    """Основна адреса Python відмовляє (усім файлам або лише бібліотекам): решту віддає запасна.
+    Обидві відмовляють: стан «не завантажився», тобто відмова в перевірці справжня.
+    Основну адресу грає node_modules/pyodide: перевірка не залежить від того, як CDN відповідає зараз."""
+    core = ROOT / 'node_modules' / 'pyodide'
+    main, spare = 'https://cdn.jsdelivr.net/pyodide/', 'https://fastly.jsdelivr.net/pyodide/'
+    cases = [
+        ('основна адреса не відповідає', lambda url: url.startswith(main), 'ready'),
+        ('основна адреса не віддає бібліотек', lambda url: url.startswith(main) and url.endswith('.whl'), 'ready'),
+        ('канарка: не відповідають обидві', lambda url: url.startswith((main, spare)), 'failed'),
+    ]
+    for name, blocked, state in cases:
+        ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce', locale='uk-UA')
+        refused, served = [], []
+
+        def answer(route):
+            url = route.request.url
+            if blocked(url):
+                refused.append(url)
+                route.fulfill(status=403, body='')
+            elif url.startswith(main):
+                route.fulfill(path=core / url.rsplit('/', 1)[1], headers={'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/wasm' if url.endswith('.wasm') else 'text/javascript'})
+            else:
+                route.continue_()
+
+        try:
+            ctx.route(PYTHON_FILES, answer)
+            ctx.on('response', lambda r: served.append(r.url) if r.ok and r.url.startswith(spare) else None)
+            page = open_page(ctx, base, '/sandbox', [])
+            page.wait_for_selector(f'#py-status[data-state={state}]', timeout=PY_TIMEOUT)
+            pairs = [('відмови були', bool(refused), True)]
+            if state == 'ready':
+                set_code(page, page.locator('.main'), 'import pandas as pd\nprint(pd.Series([1, 2]).sum())')
+                page.get_by_role('button', name='Запустити').click()
+                page.locator('.result .out').first.wait_for(timeout=PY_TIMEOUT)
+                pairs += [('вивід pandas', page.locator('.result .out').first.text_content().strip(), '3'), ('файли із запасної', bool(served), True)]
+            rep.expect(f'1440 Python: {name}', pairs)
+        finally:
+            ctx.close()
+
+
 def check_spark(rep, browser, base, lesson, task, errors):
     """Навчальний PySpark у воркері браузера: приклад по кроках, крок задачі на даних з файлу, команда поза тренажером."""
     w = 1440
@@ -2159,6 +2241,7 @@ def main():
             # Без --hide-scrollbars смуги прокрутки такі, як у звичайному вікні: зайву видно в розкладці.
             # ElasticOverscroll: край сторінки пружинить, як в Edge, де відкривається тренажер.
             browser = pw.chromium.launch(headless=True, args=['--mute-audio', '--enable-features=ElasticOverscroll'], ignore_default_args=['--hide-scrollbars'])
+            with_python = without_python(browser)
             try:
                 for w in widths:
                     print(f'Ширина {w}', flush=True)
@@ -2211,9 +2294,13 @@ def main():
                 if want('canary'):
                     print('Канарки', flush=True)
                     check_canaries(rep, browser, base, lesson, task, practice_lesson)
+                with_python()
                 if want('python') and not args.no_python:
                     print('Справжній Python у браузері', flush=True)
                     check_python(rep, browser, base, data, lesson, task, image_lesson, errors)
+                if want('sources') and not args.no_python:
+                    print('Запасна адреса Python', flush=True)
+                    check_sources(rep, browser, base)
                 if want('spark') and not args.no_python:
                     print('PySpark у браузері', flush=True)
                     check_spark(rep, browser, base, spark_lesson, spark_task, errors)
