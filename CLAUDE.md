@@ -11,8 +11,8 @@ Vite 8 + ванільний JS (ES-модулі), CodeMirror 6, Pyodide 314.0.7 
   цитується у звіті.
 - Дрібна правка (текст, підпис, один елемент): `python scripts/check_layout.py --only
   <сторінка> --widths 1440 --no-python`, сторінки: home, lesson, task, sandbox, notfound,
-  head, help, chat, functions, visuals, adaptive, mobile, canary, python, spark. Частини йдуть одночасно з `--no-build` і
-  різними `--port`.
+  head, help, chat, functions, visuals, adaptive, mobile, canary, python, sources, spark.
+  Частини йдуть одночасно з `--no-build` і різними `--port`.
 - Контент: `npm run verify -- --only <id>` (урок `l7-2`, модуль `m7`, рівень `p4`, задача `p4-1`).
 
 - Малюнки теорії: `npm run visuals` після зміни `visuals` в уроці (види й поля: CONTENT.md).

@@ -3,7 +3,8 @@
 import harnessSource from './harness.py?raw';
 import explainSource from './explain.py?raw';
 import { installSpark, usesSpark, withImplied } from './spark.js';
-import { PYODIDE_INDEX_URL } from './version.js';
+import { firstWorking, mirrored } from './sources.js';
+import { PYODIDE_SOURCES } from './version.js';
 
 // Файли задач: вантажиться лише той, який просить задача.
 const DATA = import.meta.glob('../content/data/*.csv', { query: '?raw', import: 'default' });
@@ -12,12 +13,17 @@ let pyodide = null;
 let runJson = null;
 let spark = null;
 
+// Бібліотеки (pandas і решта) вантажаться пізніше за сам Python, і відмовити можуть лише в них.
+self.fetch = mirrored(PYODIDE_SOURCES, self.fetch.bind(self));
+
 const post = (msg) => self.postMessage(msg);
 
 async function init() {
   post({ type: 'status', state: 'loading', detail: 'Завантажую Python' });
-  const { loadPyodide } = await import(/* @vite-ignore */ `${PYODIDE_INDEX_URL}pyodide.mjs`);
-  pyodide = await loadPyodide({ indexURL: PYODIDE_INDEX_URL, stdout: () => {}, stderr: () => {} });
+  pyodide = await firstWorking(PYODIDE_SOURCES, async (indexURL) => {
+    const { loadPyodide } = await import(/* @vite-ignore */ `${indexURL}pyodide.mjs`);
+    return loadPyodide({ indexURL, stdout: () => {}, stderr: () => {} });
+  });
   pyodide.FS.mkdirTree('/home/pyodide/trainer');
   pyodide.FS.writeFile('/home/pyodide/trainer/trainer_harness.py', harnessSource);
   pyodide.FS.writeFile('/home/pyodide/trainer/trainer_explain.py', explainSource);
