@@ -364,6 +364,19 @@ PROBE = r"""
       return { checks, problems };
     },
 
+    // Логотип намальований, квадрат 34 px, по центру назви; значок вкладки з того самого файла.
+    logo() {
+      const img = document.querySelector('.brand-mark');
+      const r = R(img);
+      const text = R(document.querySelector('.brand-text'));
+      const problems = [];
+      if (!img.naturalWidth) problems.push('логотип не завантажився');
+      if (Math.abs(r.width - 34) > T || Math.abs(r.height - 34) > T) problems.push(`логотип ${f(r.width)}x${f(r.height)} замість 34x34`);
+      if (text.height && Math.abs((r.top + r.bottom - text.top - text.bottom) / 2) > T) problems.push('логотип не по центру назви');
+      if (!/^data:image\/svg|logo[^/]*\.svg$/.test(document.querySelector('link[rel=icon]').href)) problems.push('значок вкладки не з logo.svg');
+      return { checks: 4, problems };
+    },
+
     // Число стоїть одразу за найдовшою назвою стосу. Міряється текст, бо комірка буває ширшою
     // за нього; назва, що переноситься, заповнює колонку цілком.
     slack(rowSel, nameSel, numSel, limit) {
@@ -628,6 +641,7 @@ def check_adaptive(rep, browser, base, lesson, task, errors):
 def check_home(rep, ctx, base, w, data, errors):
     page = open_page(ctx, base, '/', errors)
     common_layout(rep, page, w, 'огляд')
+    rep.add(f'{w} огляд: логотип', probe(page, 'logo'))
     rep.add(f'{w} огляд: секції в колонці', probe(page, 'edges', '.home-section', 'both'))
     rep.add(f'{w} огляд: перший екран з лівого краю', probe(page, 'edges', '.hero', 'left'))
     rep.add(f'{w} огляд: кнопки першого екрана', probe(page, 'row', '.hero-actions', '.btn', ['top', 'height']))
@@ -1797,6 +1811,7 @@ def check_canaries(rep, browser, base, lesson, task, practice_lesson):
         ('/', 'лічильник групи іншої ширини', '.side-group:nth-of-type(2) .side-count { min-width: 9ch }', 'columns', ['.side-summary', [['.side-title', 'both']]]),
         ('/', 'вміст ширший за колонку', '.hero-actions { min-width: 2600px }', 'overflow', []),
         (lesson_route, 'вміст обрізано контейнером', '.card.exercise .actions { overflow: hidden; min-width: 0 } .card.exercise .actions .btn.primary { min-width: 1400px }', 'overflow', []),
+        ('/', 'логотип сплюснуто', '.brand-mark { height: 26px }', 'logo', []),
         ('/', 'кнопка теми не по центру шапки', '#theme-btn { margin-top: 8px }', 'row', ['.topbar', ':scope > *', ['center']]),
         (lesson_route, 'умова вправи зсунута', '.card.exercise .task-text { margin-left: 3px }', 'edges', ['.card.exercise', 'both']),
         (lesson_route, 'кнопка дій вища', '.card.exercise .actions .btn.primary { height: 46px }', 'row', ['.actions', '.btn', ['height']]),

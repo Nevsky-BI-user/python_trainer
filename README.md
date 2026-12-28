@@ -201,7 +201,8 @@ src/signatures/ аргументи функцій для підказок: table
 src/visuals/    дані й картинки малюнків теорії, збирає `npm run visuals`
 src/ui/         інтерфейс без фреймворку: маршрути, редактор CodeMirror 6, сторінки, малюнки, кроки
 scripts/        verify-content.mjs (контент у Pyodide під Node), check_layout.py (ворота розкладки),
-                start.mjs і shortcut.ps1 (запуск з ярлика), key.mjs і assistant/ (ключ і сервер асистента),
+                start.mjs і shortcut.ps1 (запуск з ярлика), build_icon.py (значок ярлика з
+                src/logo.svg), key.mjs і assistant/ (ключ і сервер асистента),
                 progress/ (прогрес у файлі, інструменти для асистента і MCP-сервер),
                 build-signatures.mjs і build-visuals.mjs (дані підказок і малюнків),
                 spark/ (звірка навчального PySpark зі справжнім)
