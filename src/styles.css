@@ -336,16 +336,9 @@ img {
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: 600 14px/1 var(--font-display);
-  letter-spacing: -0.02em;
 }
 
 .brand-text {
